@@ -15,6 +15,7 @@ opt-level = 3
 gdpatch = { path = "crates/gdpatch" }
 filesilly = { path = "crates/filesilly" }
 gdpatch-godot = { path = "crates/gdpatch-godot" }
+gdpatch-dotnet = { path = "crates/gdpatch-dotnet" }
 
 thiserror = "2.0.12"
 color-eyre = "0.6.5"
@@ -50,6 +51,7 @@ aes = "0.8.4"
 cfb-mode = "0.8.2"
 md-5 = "0.10.6"
 identity-hash = "0.1.0"
+widestring = "1.2.1"
 
 windows = { version = "0.62.2", features = [
   "Win32_System_SystemServices",
