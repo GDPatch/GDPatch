@@ -52,6 +52,13 @@ jobs:
 
       - name: Build
         run: cargo build --package gdpatch-loader --release --target ${{ matrix.target }}
+      - name: Test macOS file creation modes
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          loader="$PWD/target/${{ matrix.target }}/release/${{ matrix.filename }}"
+          cc -std=c11 -Wall -Wextra -Werror crates/filesilly/tests/macos_open_mode.c -o "$RUNNER_TEMP/check_open_mode"
+          cd "$(mktemp -d)"
+          GDPATCH_INIT=1 DYLD_INSERT_LIBRARIES="$loader" "$RUNNER_TEMP/check_open_mode"
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:

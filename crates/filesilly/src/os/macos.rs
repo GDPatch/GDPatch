@@ -1,5 +1,5 @@
 use crate::{HANDLE_STORE, HandleStore};
-use libc::{FILE, c_char, c_int, mode_t, off_t, size_t};
+use libc::{FILE, c_char, c_int, off_t, size_t};
 use std::{
     ffi::{CStr, OsStr, OsString},
     io::SeekFrom,
@@ -40,10 +40,10 @@ fn mark_errno(value: c_int) {
     }
 }
 
-unsafe extern "system" fn interposed_open_nocancel(
+unsafe extern "C" fn interposed_open_nocancel(
     filename: *const c_char,
     flags: c_int,
-    mode: mode_t,
+    mut args: ...
 ) -> c_int {
     let path = unsafe {
         let str = CStr::from_ptr(filename);
@@ -77,7 +77,12 @@ unsafe extern "system" fn interposed_open_nocancel(
     };
 
     match handle {
-        None => unsafe { libsystem_kernel_open_nocancel(filename, flags, mode) },
+        // Darwin passes variadic arguments differently from fixed arguments on arm64.
+        // mode_t is promoted to int, and callers only owe a mode when creating a file.
+        None if flags & libc::O_CREAT != 0 => unsafe {
+            libsystem_kernel_open_nocancel(filename, flags, args.next_arg::<c_int>())
+        },
+        None => unsafe { libsystem_kernel_open_nocancel(filename, flags) },
 
         Some(handle) => {
             trace!(?handle, "created fake handle");
@@ -270,11 +275,7 @@ impl HandleStore {
 
 unsafe extern "C" {
     #[link_name = "open$NOCANCEL"]
-    unsafe fn libsystem_kernel_open_nocancel(
-        filename: *const c_char,
-        flags: c_int,
-        mode: mode_t,
-    ) -> c_int;
+    unsafe fn libsystem_kernel_open_nocancel(filename: *const c_char, flags: c_int, ...) -> c_int;
     #[link_name = "fclose"]
     unsafe fn libc_fclose(stream: *mut FILE) -> c_int;
     #[link_name = "ftello"]
