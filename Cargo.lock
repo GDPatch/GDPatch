@@ -555,6 +555,7 @@ version = "0.2.4"
 dependencies = [
  "filesilly",
  "include_dir",
+ "libc",
  "retour",
  "thiserror 2.0.12",
  "widestring",
