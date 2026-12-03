@@ -14,3 +14,7 @@ include_dir.workspace = true
 windows.workspace = true
 retour.workspace = true
 widestring.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+retour.workspace = true

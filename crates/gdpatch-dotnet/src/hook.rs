@@ -54,7 +54,9 @@ impl HostfxrString {
 
         #[cfg(not(windows))]
         {
-            todo!()
+            Ok(Self {
+                inner: unsafe { std::ffi::CString::from_raw(ptr as _) },
+            })
         }
     }
 
@@ -66,7 +68,10 @@ impl HostfxrString {
 
         #[cfg(not(windows))]
         {
-            todo!()
+            self.inner
+                .clone()
+                .into_string()
+                .map_err(|_| crate::Error::String)
         }
     }
 
@@ -78,7 +83,7 @@ impl HostfxrString {
 
         #[cfg(not(windows))]
         {
-            todo!()
+            self.inner.as_ptr()
         }
     }
 }
@@ -96,7 +101,9 @@ impl FromStr for HostfxrString {
 
         #[cfg(not(windows))]
         {
-            todo!()
+            Ok(Self {
+                inner: std::ffi::CString::from_str(str).map_err(|_| crate::Error::String)?,
+            })
         }
     }
 }
