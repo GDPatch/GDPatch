@@ -76,6 +76,8 @@ internal class GDPatchIpc : IDisposable {
     [JsonDerivedType(typeof(GetModListIpcCommand), typeDiscriminator: "GetModList")]
     [JsonDerivedType(typeof(GetRootDirectoryIpcCommand), typeDiscriminator: "GetRootDirectory")]
     [JsonDerivedType(typeof(GetModDirectoryIpcCommand), typeDiscriminator: "GetModDirectory")]
+    [JsonDerivedType(typeof(GetConfigOptionIpcCommand), typeDiscriminator: "GetConfigOption")]
+    [JsonDerivedType(typeof(SetConfigOptionIpcCommand), typeDiscriminator: "SetConfigOption")]
     public record IpcCommand;
 
     public record GetModListIpcCommand : IpcCommand;
@@ -85,10 +87,24 @@ internal class GDPatchIpc : IDisposable {
         public string ModId { get; set; } = null!;
     }
 
+    public record GetConfigOptionIpcCommand : IpcCommand {
+        public string ModId { get; set; } = null!;
+        public string Section { get; set; } = null!;
+        public string Option { get; set; } = null!;
+    }
+
+    public record SetConfigOptionIpcCommand : IpcCommand {
+        public string ModId { get; set; } = null!;
+        public string Section { get; set; } = null!;
+        public string Option { get; set; } = null!;
+        public object? Value { get; set; }
+    }
+
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
     [JsonDerivedType(typeof(ModListIpcResponse), typeDiscriminator: "ModList")]
     [JsonDerivedType(typeof(RootDirectoryIpcResponse), typeDiscriminator: "RootDirectory")]
     [JsonDerivedType(typeof(ModDirectoryIpcResponse), typeDiscriminator: "ModDirectory")]
+    [JsonDerivedType(typeof(ConfigOptionIpcResponse<>), typeDiscriminator: "ConfigOption")]
     public record IpcResponse;
 
     public record ModListIpcResponse : IpcResponse {
@@ -101,5 +117,9 @@ internal class GDPatchIpc : IDisposable {
 
     public record ModDirectoryIpcResponse : IpcResponse {
         public string? Value { get; set; }
+    }
+
+    public record ConfigOptionIpcResponse<T> : IpcResponse {
+        public T? Value { get; set; }
     }
 }

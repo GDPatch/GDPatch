@@ -12,11 +12,11 @@ mod os;
 
 #[cfg(debug_assertions)]
 static LOADER_DIR: Dir =
-    include_dir!("$CARGO_MANIFEST_DIR/../../dotnet/GDPatchSharp.Loader/bin/Debug/net6.0");
+    include_dir!("$CARGO_MANIFEST_DIR/../../dotnet/GDPatchSharp.Loader/bin/Debug");
 
 #[cfg(not(debug_assertions))]
 static LOADER_DIR: Dir =
-    include_dir!("$CARGO_MANIFEST_DIR/../../dotnet/GDPatchSharp.Loader/bin/Release/net6.0");
+    include_dir!("$CARGO_MANIFEST_DIR/../../dotnet/GDPatchSharp.Loader/bin/Release");
 
 pub(crate) static LOADER_ASSEMBLY: OnceLock<PathBuf> = OnceLock::new();
 
