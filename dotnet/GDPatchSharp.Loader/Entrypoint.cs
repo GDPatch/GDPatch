@@ -20,7 +20,7 @@ internal class Entrypoint {
                         continue;
                     }
 
-                    LoadMod(gdpatch, assemblyPath);
+                    LoadMod(gdpatch, mod, assemblyPath);
                 }
             }
         } catch (Exception e) {
@@ -28,7 +28,7 @@ internal class Entrypoint {
         }
     }
 
-    private static IGDPatchMod? LoadMod(IGDPatch gdpatch, string assemblyPath) {
+    private static IGDPatchMod? LoadMod(GDPatch gdpatch, ModInfo modInfo, string assemblyPath) {
         var fullAssemblyPath = Path.GetFullPath(assemblyPath);
         var context = new ModLoadContext(fullAssemblyPath);
         var assembly = context.LoadFromAssemblyPath(fullAssemblyPath);
@@ -40,10 +40,11 @@ internal class Entrypoint {
             return null;
         }
 
+        var scopedGdpatch = new ScopedGDPatch(gdpatch, modInfo);
         var ctor = modType.GetConstructor([typeof(IGDPatch)]);
 
         return ctor is not null
-            ? ctor.Invoke([gdpatch]) as IGDPatchMod
+            ? ctor.Invoke([scopedGdpatch]) as IGDPatchMod
             : Activator.CreateInstance(modType) as IGDPatchMod;
     }
 }
