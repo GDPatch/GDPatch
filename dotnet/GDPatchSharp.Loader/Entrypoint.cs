@@ -1,10 +1,13 @@
 ﻿namespace GDPatchSharp.Loader;
 
 internal class Entrypoint {
-    internal delegate void MainDelegate();
+    internal unsafe delegate void MainDelegate(GDPatchDotnetInterface* iface);
 
-    internal static void Main() {
+    internal static GDPatchDotnetInterface? Interface = null;
+
+    internal static unsafe void Main(GDPatchDotnetInterface* iface) {
         try {
+            Interface = *iface;
             var gdpatch = new GDPatch();
 
             foreach (var mod in gdpatch.GetMods()) {

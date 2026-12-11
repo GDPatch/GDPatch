@@ -1,6 +1,6 @@
 namespace GDPatchSharp.Loader;
 
-internal class GDPatch : IDisposable {
+internal class GDPatch {
     internal readonly GDPatchIpc Ipc;
     private readonly List<ModInfo> mods;
     private readonly string rootDirectory;
@@ -44,8 +44,4 @@ internal class GDPatch : IDisposable {
                 Option = option,
                 Value = value
             });
-
-    public void Dispose() {
-        this.Ipc.Dispose();
-    }
 }
