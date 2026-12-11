@@ -4,6 +4,8 @@ use std::{
     sync::OnceLock,
 };
 
+use crate::interface::GDPatchDotnetInterface;
+
 #[repr(u32)]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum HostfxrDelegateType {
@@ -55,7 +57,7 @@ impl HostfxrString {
         #[cfg(not(windows))]
         {
             Ok(Self {
-                inner: unsafe { std::ffi::CString::from_raw(ptr as _) },
+                inner: unsafe { std::ffi::CStr::from_ptr(ptr as _).to_owned() },
             })
         }
     }
@@ -157,8 +159,13 @@ fn load_assembly_and_get_function_pointer_detour(
                     if res == 0 && !delegate.is_null() {
                         // FIXME: types
                         #[allow(clippy::missing_transmute_annotations)]
-                        let delegate = std::mem::transmute::<_, unsafe extern "C" fn()>(delegate);
-                        delegate();
+                        let delegate = std::mem::transmute::<
+                            _,
+                            unsafe extern "C" fn(*const GDPatchDotnetInterface),
+                        >(delegate);
+                        let interface_ptr = crate::INTERFACE.get().unwrap();
+                        let interface_ptr = &raw const *interface_ptr;
+                        delegate(interface_ptr);
                     }
                 };
             }

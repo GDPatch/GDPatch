@@ -222,7 +222,10 @@ impl GDPatch {
         {
             let dotnet_dir = self.root_directory.join("dotnet");
             std::fs::create_dir_all(&dotnet_dir).context("failed to create dotnet directory")?;
-            gdpatch_dotnet::init(&dotnet_dir)?;
+            let interface = gdpatch_dotnet::interface::GDPatchDotnetInterface::new(
+                crate::ipc::IpcStream::process_for_dotnet,
+            );
+            gdpatch_dotnet::init(&dotnet_dir, interface)?;
         }
 
         Ok(())
