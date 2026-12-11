@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use crate::{Error, os};
 use retour::{Function, GenericDetour, HookableWith};
 use std::ffi::CStr;

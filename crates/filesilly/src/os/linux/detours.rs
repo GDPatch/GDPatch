@@ -1,6 +1,5 @@
 use crate::{
     Filesilly, StatResult, Stream,
-    hook::{LockDetour, SillyHook},
     os::linux::{
         WrappedFd,
         util::{mark_errno, resolve_path, system_time_to_timespec},
@@ -19,20 +18,29 @@ use std::{
 };
 use tracing::{error, field, trace, trace_span};
 
-type OpenFn =
-    unsafe extern "system" fn(filename: *const c_char, flags: c_int, mode: mode_t) -> c_int;
-pub static OPEN_HOOK: LockDetour<OpenFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"open64", open_detour));
-
 thread_local! {
     static RECURSION_GUARD: RecursionGuard = const { RecursionGuard::new() };
 }
 
-unsafe extern "system" fn open_detour(
-    filename: *const c_char,
-    flags: c_int,
-    mode: mode_t,
-) -> c_int {
+fn resolve<T>(version: &CStr, export: &CStr) -> T {
+    unsafe {
+        let libc = libc::dlopen(c"libc.so".as_ptr(), libc::RTLD_LAZY);
+        let result = libc::dlvsym(libc, export.as_ptr(), version.as_ptr());
+
+        if result.is_null() {
+            panic!("failed to resolve export")
+        }
+
+        std::mem::transmute_copy::<_, T>(&result)
+    }
+}
+
+type OpenFn =
+    unsafe extern "system" fn(filename: *const c_char, flags: c_int, mode: mode_t) -> c_int;
+pub static OPEN_ORIGINAL: LazyLock<OpenFn> = LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"open64"));
+
+#[unsafe(no_mangle)]
+unsafe extern "system" fn open64(filename: *const c_char, flags: c_int, mode: mode_t) -> c_int {
     let span = trace_span!(target: "filesilly::hooks", parent: None, "open");
     let _entered = span.enter();
 
@@ -48,7 +56,7 @@ unsafe extern "system" fn open_detour(
         .flatten()
     else {
         // forward unmodified call
-        unsafe { return OPEN_HOOK.unwrap().call(filename, flags, mode) }
+        unsafe { return (OPEN_ORIGINAL)(filename, flags, mode) }
     };
 
     match result {
@@ -65,6 +73,46 @@ unsafe extern "system" fn open_detour(
     }
 }
 
+type FOpenFn =
+    unsafe extern "system" fn(filename: *const c_char, mode: *const c_char) -> *mut libc::FILE;
+pub static FOPEN_ORIGINAL: LazyLock<FOpenFn> =
+    LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"fopen64"));
+
+#[unsafe(no_mangle)]
+unsafe extern "system" fn fopen64(filename: *const c_char, mode: *const c_char) -> *mut libc::FILE {
+    let span = trace_span!(target: "filesilly::hooks", parent: None, "fopen");
+    let _entered = span.enter();
+
+    let Some(result) = RECURSION_GUARD
+        .try_with(|r| match r.acquire() {
+            Some(_guard) => unsafe { open_handler(filename) },
+            None => {
+                trace!("re-entrant call to fopen");
+                None
+            }
+        })
+        .ok()
+        .flatten()
+    else {
+        // forward unmodified call
+        unsafe { return (FOPEN_ORIGINAL)(filename, mode) }
+    };
+
+    match result {
+        Ok(fd) => {
+            span.record("fd", field::debug(fd));
+            // always provide our own mode as it's not relevant to filesilly
+            unsafe { libc::fdopen(fd, c"rw".as_ptr()) }
+        }
+
+        Err(errno) => {
+            span.record("errno", field::debug(errno));
+            mark_errno(errno);
+            std::ptr::null_mut()
+        }
+    }
+}
+
 unsafe fn open_handler(filename: *const c_char) -> Option<Result<c_int, c_int>> {
     let path = unsafe {
         let str = CStr::from_ptr(filename);
@@ -72,17 +120,19 @@ unsafe fn open_handler(filename: *const c_char) -> Option<Result<c_int, c_int>> 
     };
     let path: PathBuf = OsString::from(path).into();
     let path = resolve_path(&path)?;
-    let result = Filesilly::factory().open(&path);
+    let result = Filesilly::factory_opt()?.open(&path);
 
     match result {
         Ok(None) => None,
-        Ok(Some(stream)) => Some(match Filesilly::platform().allocate_fd_for_stream(stream) {
-            Ok(fd) => Ok(fd.0),
-            Err(err) => {
-                error!(?err, "failed to generate fake file descriptor");
-                return Some(Err(libc::EINVAL));
-            }
-        }),
+        Ok(Some(stream)) => Some(
+            match Filesilly::platform_opt()?.allocate_fd_for_stream(stream) {
+                Ok(fd) => Ok(fd.0),
+                Err(err) => {
+                    error!(?err, "failed to generate fake file descriptor");
+                    return Some(Err(libc::EINVAL));
+                }
+            },
+        ),
         Err(err) => {
             error!(?err, "stream factory returned an error");
             let status = err.raw_os_error().unwrap_or(libc::EINVAL);
@@ -92,10 +142,10 @@ unsafe fn open_handler(filename: *const c_char) -> Option<Result<c_int, c_int>> 
 }
 
 type CloseFn = unsafe extern "system" fn(stream: *mut FILE) -> c_int;
-pub static CLOSE_HOOK: LockDetour<CloseFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"fclose", close_detour));
+pub static CLOSE_ORIGINAL: LazyLock<CloseFn> = LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"fclose"));
 
-unsafe extern "system" fn close_detour(stream: *mut FILE) -> c_int {
+#[unsafe(no_mangle)]
+unsafe extern "system" fn fclose(stream: *mut FILE) -> c_int {
     let fd = unsafe { libc::fileno(stream) };
 
     let span = trace_span!(
@@ -104,14 +154,14 @@ unsafe extern "system" fn close_detour(stream: *mut FILE) -> c_int {
     );
     let _entered = span.enter();
 
-    let platform = Filesilly::platform();
-
-    if let Some((_, stream)) = platform.file_descriptors.remove(&WrappedFd(fd)) {
+    if let Some(platform) = Filesilly::platform_opt()
+        && let Some((_, stream)) = platform.file_descriptors.remove(&WrappedFd(fd))
+    {
         trace!("closed handle");
         drop(stream);
     }
 
-    unsafe { CLOSE_HOOK.unwrap().call(stream) }
+    unsafe { (CLOSE_ORIGINAL)(stream) }
 }
 
 type ReadFn = unsafe extern "system" fn(
@@ -120,10 +170,10 @@ type ReadFn = unsafe extern "system" fn(
     nobj: size_t,
     stream: *mut FILE,
 ) -> ssize_t;
-pub static READ_HOOK: LockDetour<ReadFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"fread", read_detour));
+pub static READ_ORIGINAL: LazyLock<ReadFn> = LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"fread"));
 
-unsafe extern "system" fn read_detour(
+#[unsafe(no_mangle)]
+unsafe extern "system" fn fread(
     ptr: *mut c_void,
     size: size_t,
     nobj: size_t,
@@ -141,7 +191,7 @@ unsafe extern "system" fn read_detour(
         read_write_file_handler(ptr, size, nobj, fd, |stream, buffer| stream.read(buffer))
     }) else {
         // forward unmodified call
-        unsafe { return READ_HOOK.unwrap().call(ptr, size, nobj, stream) }
+        unsafe { return (READ_ORIGINAL)(ptr, size, nobj, stream) }
     };
 
     match result {
@@ -160,10 +210,10 @@ type WriteFn = unsafe extern "system" fn(
     nobj: size_t,
     stream: *mut FILE,
 ) -> ssize_t;
-pub static WRITE_HOOK: LockDetour<WriteFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"fwrite", write_detour));
+pub static WRITE_ORIGINAL: LazyLock<WriteFn> = LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"fwrite"));
 
-unsafe extern "system" fn write_detour(
+#[unsafe(no_mangle)]
+unsafe extern "system" fn fwrite(
     ptr: *mut c_void,
     size: size_t,
     nobj: size_t,
@@ -181,7 +231,7 @@ unsafe extern "system" fn write_detour(
         read_write_file_handler(ptr, size, nobj, fd, |stream, buffer| stream.write(buffer))
     }) else {
         // forward unmodified call
-        unsafe { return WRITE_HOOK.unwrap().call(ptr, size, nobj, stream) }
+        unsafe { return (WRITE_ORIGINAL)(ptr, size, nobj, stream) }
     };
 
     match result {
@@ -204,7 +254,7 @@ unsafe fn read_write_file_handler<F>(
 where
     F: FnOnce(&mut dyn Stream, &mut [u8]) -> std::io::Result<usize>,
 {
-    let stream = Filesilly::platform().get_stream(fd)?;
+    let stream = Filesilly::platform_opt()?.get_stream(fd)?;
 
     if ptr.is_null() {
         return Some(Ok(0));
@@ -225,10 +275,10 @@ where
 }
 
 type SeekFn = unsafe extern "system" fn(stream: *mut FILE, offset: off64_t, whence: c_int) -> c_int;
-pub static SEEK_HOOK: LockDetour<SeekFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"fseeko64", seek_detour));
+pub static SEEK_ORIGINAL: LazyLock<SeekFn> = LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"fseeko64"));
 
-unsafe extern "system" fn seek_detour(stream: *mut FILE, offset: off64_t, whence: c_int) -> c_int {
+#[unsafe(no_mangle)]
+unsafe extern "system" fn fseeko64(stream: *mut FILE, offset: off64_t, whence: c_int) -> c_int {
     let fd = unsafe { libc::fileno(stream) };
 
     let span = trace_span!(
@@ -239,7 +289,7 @@ unsafe extern "system" fn seek_detour(stream: *mut FILE, offset: off64_t, whence
 
     let Some(result) = (unsafe { seek_handler(fd, offset, whence) }) else {
         // forward unmodified call
-        unsafe { return SEEK_HOOK.unwrap().call(stream, offset, whence) }
+        unsafe { return (SEEK_ORIGINAL)(stream, offset, whence) }
     };
 
     match result {
@@ -253,7 +303,7 @@ unsafe extern "system" fn seek_detour(stream: *mut FILE, offset: off64_t, whence
 }
 
 unsafe fn seek_handler(fd: c_int, offset: off64_t, whence: c_int) -> Option<Result<u64, c_int>> {
-    let stream = Filesilly::platform().get_stream(fd)?;
+    let stream = Filesilly::platform_opt()?.get_stream(fd)?;
 
     let from = match whence {
         libc::SEEK_SET => SeekFrom::Start(offset as u64),
@@ -276,10 +326,10 @@ unsafe fn seek_handler(fd: c_int, offset: off64_t, whence: c_int) -> Option<Resu
 }
 
 type TellFn = unsafe extern "system" fn(stream: *mut FILE) -> off64_t;
-pub static TELL_HOOK: LockDetour<TellFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"ftello64", tell_detour));
+pub static TELL_ORIGINAL: LazyLock<TellFn> = LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"ftello64"));
 
-unsafe extern "system" fn tell_detour(stream: *mut FILE) -> off64_t {
+#[unsafe(no_mangle)]
+unsafe extern "system" fn ftello64(stream: *mut FILE) -> off64_t {
     let fd = unsafe { libc::fileno(stream) };
 
     let span = trace_span!(
@@ -290,7 +340,7 @@ unsafe extern "system" fn tell_detour(stream: *mut FILE) -> off64_t {
 
     let Some(result) = (unsafe { tell_handler(fd) }) else {
         // forward unmodified call
-        unsafe { return TELL_HOOK.unwrap().call(stream) }
+        unsafe { return (TELL_ORIGINAL)(stream) }
     };
 
     match result {
@@ -304,7 +354,7 @@ unsafe extern "system" fn tell_detour(stream: *mut FILE) -> off64_t {
 }
 
 unsafe fn tell_handler(fd: c_int) -> Option<Result<u64, c_int>> {
-    let stream = Filesilly::platform().get_stream(fd)?;
+    let stream = Filesilly::platform_opt()?.get_stream(fd)?;
 
     let res = {
         let mut guard = stream.lock();
@@ -319,10 +369,11 @@ unsafe fn tell_handler(fd: c_int) -> Option<Result<u64, c_int>> {
 
 type StatFn =
     unsafe extern "system" fn(ver: c_int, filename: *const c_char, buf: *mut stat64) -> c_int;
-pub static STAT_HOOK: LockDetour<StatFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"__xstat64", stat_detour));
+pub static STAT_ORIGINAL: LazyLock<StatFn> =
+    LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"__xstat64"));
 
-unsafe extern "system" fn stat_detour(
+#[unsafe(no_mangle)]
+unsafe extern "system" fn __xstat64(
     ver: c_int,
     filename: *const c_char,
     buf: *mut stat64,
@@ -342,7 +393,7 @@ unsafe extern "system" fn stat_detour(
         .flatten()
     else {
         // forward unmodified call
-        unsafe { return STAT_HOOK.unwrap().call(ver, filename, buf) }
+        unsafe { return (STAT_ORIGINAL)(ver, filename, buf) }
     };
 
     match result {
@@ -370,7 +421,7 @@ unsafe fn stat_handler(filename: *const c_char) -> Option<Result<stat64, c_int>>
     let path: PathBuf = OsString::from(path).into();
     let path = resolve_path(&path)?;
 
-    let result = Filesilly::factory().stat(&path);
+    let result = Filesilly::factory_opt()?.stat(&path);
     match result {
         Ok(StatResult::Passthrough) => None,
         Ok(StatResult::DoesntExist) => Some(Err(libc::ENOENT)),
@@ -404,10 +455,11 @@ unsafe fn stat_handler(filename: *const c_char) -> Option<Result<stat64, c_int>>
 }
 
 type AccessFn = unsafe extern "system" fn(filename: *const c_char, r#typ: c_int) -> c_int;
-pub static ACCESS_HOOK: LockDetour<AccessFn> =
-    LazyLock::new(|| SillyHook::new(c"GLIBC_2.2.5", c"access", access_detour));
+pub static ACCESS_ORIGINAL: LazyLock<AccessFn> =
+    LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"access"));
 
-unsafe extern "system" fn access_detour(filename: *const c_char, typ: c_int) -> c_int {
+#[unsafe(no_mangle)]
+unsafe extern "system" fn access(filename: *const c_char, typ: c_int) -> c_int {
     let span = trace_span!(target: "filesilly::hooks", parent: None, "access");
     let _entered = span.enter();
 
@@ -423,7 +475,7 @@ unsafe extern "system" fn access_detour(filename: *const c_char, typ: c_int) -> 
         .flatten()
     else {
         // forward unmodified call
-        unsafe { return ACCESS_HOOK.unwrap().call(filename, typ) }
+        unsafe { return (ACCESS_ORIGINAL)(filename, typ) }
     };
 
     match result {
@@ -445,7 +497,7 @@ unsafe fn access_handler(filename: *const c_char) -> Option<Result<(), c_int>> {
     let path: PathBuf = OsString::from(path).into();
     let path = resolve_path(&path)?;
 
-    let result = Filesilly::factory().stat(&path);
+    let result = Filesilly::factory_opt()?.stat(&path);
     match result {
         Ok(StatResult::Passthrough) => None,
         Ok(StatResult::DoesntExist) => Some(Err(libc::ENOENT)),

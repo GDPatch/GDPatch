@@ -16,7 +16,7 @@ pub fn mark_errno(value: c_int) {
 pub fn resolve_path(path: &Path) -> Option<PathBuf> {
     let path = jank_canonicalize(path);
 
-    let platform = Filesilly::platform();
+    let platform = Filesilly::platform_opt()?;
     platform.base_paths.iter().find_map(|base_path| {
         let relative_path = path.strip_prefix(base_path).ok()?;
         let absolute_path = base_path.join(relative_path);
