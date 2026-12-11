@@ -1,3 +1,5 @@
+// DIFF: core/io/resource_uid.h core/io/resource_uid.cpp
+
 use crate::Error::BadData;
 use crate::{ReadableMarshalBuffer, WritableMarshalBuffer};
 

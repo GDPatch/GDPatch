@@ -1,3 +1,5 @@
+// DIFF: core/variant/variant_parser.h core/variant/variant_parser.cpp
+
 use crate::string::{to_float, to_int};
 use crate::util::{escape_string, escape_string_multiline};
 use crate::variant::{

@@ -1,5 +1,6 @@
 //! Rust port of the GDScript text parser.
 //! This parser skips some behavior that the upstream parser performs, notably completion contexts and annotation validation.
+// DIFF: modules/gdscript/gdscript_parser.h modules/gdscript/gdscript_parser.cpp
 
 use crate::build::GDScriptV2Build;
 use crate::do_while;

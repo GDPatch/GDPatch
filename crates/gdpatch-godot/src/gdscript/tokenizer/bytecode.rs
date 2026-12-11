@@ -12,6 +12,7 @@ use ruzstd::encoding::CompressionLevel;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Read;
+// DIFF: modules/gdscript/gdscript_tokenizer_buffer.h modules/gdscript/gdscript_tokenizer_buffer.cpp
 
 const TOKEN_BYTE_MASK: u8 = 0x80;
 const TOKEN_BITS: u32 = 8;

@@ -1,4 +1,5 @@
 //! Godot PCK file format parsers etc.
+// DIFF: core/io/file_access_pack.h core/io/file_access_pack.cpp
 
 mod builder;
 mod encryption;

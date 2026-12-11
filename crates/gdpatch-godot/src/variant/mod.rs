@@ -1,4 +1,5 @@
 //! Godot Variant implementation and binary parser.
+// DIFF: core/variant/variant.h core/variant/variant.cpp
 
 mod array;
 mod dictionary;

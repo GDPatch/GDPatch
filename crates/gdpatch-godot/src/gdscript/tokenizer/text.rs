@@ -1,4 +1,5 @@
 //! Rust port of the GDScript text tokenizer.
+// DIFF: modules/gdscript/gdscript_tokenizer.h modules/gdscript/gdscript_tokenizer.cpp
 
 use crate::build::GDScriptV2Build;
 use crate::gdscript::tokenizer::Tokenizer;

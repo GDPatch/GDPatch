@@ -1,4 +1,6 @@
 //! Godot config file parser.
+// DIFF: core/io/config_file.h core/io/config_file.cpp
+
 pub mod class_cache;
 pub mod extension_list;
 
