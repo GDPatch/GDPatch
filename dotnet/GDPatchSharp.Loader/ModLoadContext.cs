@@ -3,15 +3,25 @@ using System.Runtime.Loader;
 
 namespace GDPatchSharp.Loader;
 
-internal class ModLoadContext(string path) : AssemblyLoadContext(isCollectible: true) {
-    private readonly AssemblyDependencyResolver resolver = new(path);
+internal class ModLoadContext : AssemblyLoadContext {
+    private readonly AssemblyDependencyResolver resolver;
+    private readonly AssemblyLoadContext defaultLoadContext;
+
+    public ModLoadContext(string path, AssemblyLoadContext defaultLoadContext) : base(isCollectible: false) {
+        this.resolver = new AssemblyDependencyResolver(path);
+        this.defaultLoadContext = defaultLoadContext;
+    }
 
     protected override Assembly Load(AssemblyName assemblyName) {
         var gdpatchAssembly = typeof(IGDPatch).Assembly;
-        if (assemblyName.Name == "GDPatchSharp") return gdpatchAssembly;
 
-        var existing = gdpatchAssembly.GetReferencedAssemblies().FirstOrDefault(a => a.Name == assemblyName.Name);
-        if (existing is not null) return Assembly.Load(existing);
+        try {
+            var defaultAssembly = this.defaultLoadContext.LoadFromAssemblyName(assemblyName);
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+            if (defaultAssembly is not null) return defaultAssembly;
+        } catch {
+            // ignored
+        }
 
         var assemblyPath = this.resolver.ResolveAssemblyToPath(assemblyName);
         if (assemblyPath is null) return null!;

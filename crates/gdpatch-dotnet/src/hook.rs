@@ -122,6 +122,17 @@ fn load_assembly_and_get_function_pointer_detour(
         .get()
         .expect("original function to be initialized");
 
+    let result = unsafe {
+        orig(
+            assembly_path,
+            type_name,
+            method_name,
+            delegate_type_name,
+            reserved,
+            delegate,
+        )
+    };
+
     {
         // FIXME: better error handling here
         let _: crate::Result<()> = try {
@@ -172,16 +183,7 @@ fn load_assembly_and_get_function_pointer_detour(
         };
     }
 
-    unsafe {
-        orig(
-            assembly_path,
-            type_name,
-            method_name,
-            delegate_type_name,
-            reserved,
-            delegate,
-        )
-    }
+    result
 }
 
 pub(crate) fn hostfxr_get_runtime_delegate_detour(

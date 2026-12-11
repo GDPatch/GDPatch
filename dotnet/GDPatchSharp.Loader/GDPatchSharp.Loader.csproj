@@ -5,11 +5,15 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="../GDPatchSharp/GDPatchSharp.csproj"/>
 
-        <PackageReference Include="System.Text.Json" Version="11.0.1" />
+        <PackageReference Include="System.Text.Json" Version="11.0.1"/>
     </ItemGroup>
 </Project>
