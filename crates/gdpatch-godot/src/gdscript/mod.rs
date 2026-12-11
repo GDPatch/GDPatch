@@ -669,10 +669,10 @@ impl Token {
 
 #[derive(Debug, Default, Copy, Clone, Eq, PartialEq)]
 pub struct Position {
-    pub line: usize,
+    pub line: isize,
 
     /// Column (measured in characters).
-    pub column: usize,
+    pub column: isize,
 }
 
 impl Display for Position {
@@ -693,15 +693,24 @@ impl Span {
         Self { start, end }
     }
 
-    /// Creates a span at the zero position.
-    pub(crate) const fn zero() -> Span {
+    /// Returns a span with start/end position 0:0.
+    pub(crate) const ZERO: Self = {
         let position = Position { line: 0, column: 0 };
 
         Self {
             start: position,
             end: position,
         }
-    }
+    };
+
+    pub(crate) const SYNTHETIC: Self = {
+        let position = Position { line: -1, column: -1 };
+
+        Self {
+            start: position,
+            end: position,
+        }
+    };
 }
 
 pub type Spanned<T> = (T, Span);

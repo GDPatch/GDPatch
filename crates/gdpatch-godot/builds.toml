@@ -34,6 +34,8 @@ has_typed_for_loops = false
 allow_keywords_as_attributes = false
 has_72979_annotation_parsing = false
 has_77744_suite_changes = false
+uses_synthetic_getter_setter_identifiers = false
+has_122281_span_changes = false
 tokens = [
     "Empty",
     "Annotation",
@@ -581,3 +583,11 @@ commit = "a13da4feb8d8aefc283c3763d33a2f170a18d541"
 [engine."4.7.2-stable"]
 parent = "4.7.1-stable"
 commit = "ed1daf0bf001b61586d9930840f2f1394092c079"
+
+[engine."4.8-stable"]
+parent = "4.7.2-stable"
+commit = "6b1d9928daae3867beddb1110a99468b4b09cf34"
+
+[engine."4.8-stable".gdscript]
+uses_synthetic_getter_setter_identifiers = true
+has_122281_span_changes = true

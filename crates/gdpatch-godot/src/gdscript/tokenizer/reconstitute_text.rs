@@ -39,7 +39,7 @@ struct TextReconstructor {
     indent: usize,
     first_line: bool,
     prev_token: TokenType,
-    prev_line: usize,
+    prev_line: isize,
 }
 
 impl TextReconstructor {
@@ -131,7 +131,7 @@ impl TextReconstructor {
         let num_newlines = content.chars().filter(|c| *c == '\n').count();
         let num_lines = span.end.line - span.start.line;
 
-        if num_newlines == num_lines {
+        if num_newlines as isize == num_lines {
             self.line.push_str("\"\"\"");
             self.line.push_str(&content);
             self.line.push_str("\"\"\"");
