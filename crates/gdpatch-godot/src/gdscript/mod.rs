@@ -704,7 +704,10 @@ impl Span {
     };
 
     pub(crate) const SYNTHETIC: Self = {
-        let position = Position { line: -1, column: -1 };
+        let position = Position {
+            line: -1,
+            column: -1,
+        };
 
         Self {
             start: position,

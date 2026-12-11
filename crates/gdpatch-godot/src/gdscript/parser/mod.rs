@@ -786,7 +786,10 @@ impl Parser<'_> {
 
                         self.advance();
                         // TODO: proper formatting
-                        self.push_error(format!("Unexpected {:?} in class body.", self.previous().0));
+                        self.push_error(format!(
+                            "Unexpected {:?} in class body.",
+                            self.previous().0
+                        ));
                     }
                 }
                 _ => {
