@@ -1,4 +1,7 @@
-﻿namespace GDPatchSharp.Loader;
+﻿using System.Reflection;
+using System.Runtime.Loader;
+
+namespace GDPatchSharp.Loader;
 
 internal class Entrypoint {
     internal unsafe delegate void MainDelegate(GDPatchDotnetInterface* iface);
@@ -11,7 +14,7 @@ internal class Entrypoint {
             var gdpatch = new GDPatch();
 
             foreach (var mod in gdpatch.GetMods()) {
-                Console.WriteLine("mod " + mod.Id);
+                // Console.WriteLine("mod " + mod.Id);
                 if (mod.DotnetAssembly is { } assembly) {
                     var modDir = gdpatch.GetModDirectory(mod.Id);
                     if (modDir is null) continue;
@@ -33,7 +36,9 @@ internal class Entrypoint {
 
     private static IGDPatchMod? LoadMod(GDPatch gdpatch, ModInfo modInfo, string assemblyPath) {
         var fullAssemblyPath = Path.GetFullPath(assemblyPath);
-        var context = new ModLoadContext(fullAssemblyPath);
+
+        var defaultLoadContext = AssemblyLoadContext.GetLoadContext(Assembly.GetExecutingAssembly()) ?? AssemblyLoadContext.Default;
+        var context = new ModLoadContext(fullAssemblyPath, defaultLoadContext);
         var assembly = context.LoadFromAssemblyPath(fullAssemblyPath);
         var modType = assembly.GetTypes().FirstOrDefault(t =>
             t.GetInterfaces().FirstOrDefault(i => i.FullName == typeof(IGDPatchMod).FullName) != null);
