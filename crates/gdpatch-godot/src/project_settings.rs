@@ -1,4 +1,6 @@
 //! Godot project settings parser.
+// DIFF: core/config/project_settings.h core/config/project_settings.cpp
+
 use crate::marshalling::{ReadableMarshalBuffer, WritableMarshalBuffer};
 use crate::variant::Variant;
 use indexmap::IndexMap;

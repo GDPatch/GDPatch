@@ -1,3 +1,5 @@
+// DIFF: core/string/node_path.h core/string/node_path.cpp
+
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use thiserror::Error;

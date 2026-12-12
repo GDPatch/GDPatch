@@ -1,3 +1,5 @@
+// DIFF: core/io/marshalls.h core/io/marshalls.cpp
+
 use crate::Error::{BadData, TooShort};
 use crate::marshalling::{
     ENCODED_OBJECT_AS_ID_CLASS_NAME, ReadableMarshalBuffer, WritableMarshalBuffer,

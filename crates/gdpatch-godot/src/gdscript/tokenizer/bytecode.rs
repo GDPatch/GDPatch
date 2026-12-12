@@ -12,6 +12,7 @@ use ruzstd::encoding::CompressionLevel;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Read;
+// DIFF: modules/gdscript/gdscript_tokenizer_buffer.h modules/gdscript/gdscript_tokenizer_buffer.cpp
 
 const TOKEN_BYTE_MASK: u8 = 0x80;
 const TOKEN_BITS: u32 = 8;
@@ -298,7 +299,7 @@ fn binary_to_token(
     buf.mark();
 
     let pos = Position {
-        line: start_line as usize,
+        line: start_line as isize,
         column: 0,
     };
     let span = Span::new(pos, pos);
@@ -310,7 +311,7 @@ fn binary_to_token(
 
             if identifier_pos >= identifiers.len() {
                 let error = Token::Error("Identifier index out of bounds.".into());
-                return Ok((error, Span::zero()));
+                return Ok((error, Span::ZERO));
             }
 
             if *token_type == TokenType::Annotation {
@@ -326,7 +327,7 @@ fn binary_to_token(
 
             if constant_pos >= constants.len() {
                 let error = Token::Error("Constant index out of bounds.".into());
-                return Ok((error, Span::zero()));
+                return Ok((error, Span::ZERO));
             }
 
             let constant = constants[constant_pos].clone();
@@ -480,7 +481,7 @@ impl<'v> TokenizerBytecode<'v> {
 
     fn create_current_position_span(&self) -> Span {
         let pos = Position {
-            line: self.current_line,
+            line: self.current_line as isize,
             column: 0,
         };
         Span::new(pos, pos)

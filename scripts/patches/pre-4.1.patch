@@ -1,0 +1,12 @@
+diff --git a/platform/linuxbsd/os_linuxbsd.cpp b/platform/linuxbsd/os_linuxbsd.cpp
+index 52fd036d7e..a809de80d7 100644
+--- a/platform/linuxbsd/os_linuxbsd.cpp
++++ b/platform/linuxbsd/os_linuxbsd.cpp
+@@ -33,6 +33,7 @@
+ #include "core/io/dir_access.h"
+ #include "main/main.h"
+ #include "servers/display_server.h"
++#include "servers/rendering_server.h"
+
+ #include "modules/modules_enabled.gen.h" // For regex.
+ #ifdef MODULE_REGEX_ENABLED

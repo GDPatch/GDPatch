@@ -1,4 +1,5 @@
 //! Rust port of the GDScript text tokenizer.
+// DIFF: modules/gdscript/gdscript_tokenizer.h modules/gdscript/gdscript_tokenizer.cpp
 
 use crate::build::GDScriptV2Build;
 use crate::gdscript::tokenizer::Tokenizer;
@@ -933,7 +934,7 @@ impl<'v, 's> TokenizerText<'v, 's> {
                 if space == '\t' {
                     if !self.version.expands_tabs_in_span_column {
                         // Consider individual tab columns.
-                        self.position.column += TAB_SIZE - 1;
+                        self.position.column += TAB_SIZE as isize - 1;
                     }
 
                     indent_count += TAB_SIZE;
@@ -1096,7 +1097,7 @@ impl<'v, 's> TokenizerText<'v, 's> {
                     self.advance();
 
                     // Consider individual tab columns.
-                    self.position.column += TAB_SIZE - 1;
+                    self.position.column += TAB_SIZE as isize - 1;
                 }
 
                 '\r' => {

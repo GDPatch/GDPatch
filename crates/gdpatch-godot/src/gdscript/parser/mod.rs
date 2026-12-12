@@ -1,5 +1,6 @@
 //! Rust port of the GDScript text parser.
 //! This parser skips some behavior that the upstream parser performs, notably completion contexts and annotation validation.
+// DIFF: modules/gdscript/gdscript_parser.h modules/gdscript/gdscript_parser.cpp
 
 use crate::build::GDScriptV2Build;
 use crate::do_while;
@@ -298,12 +299,12 @@ impl Parser<'_> {
             }
         ) {
             while self.pending_indents_at_newline < 0 {
-                self.consumed_tokens.push((Token::Dedent, Span::zero()));
+                self.consumed_tokens.push((Token::Dedent, Span::ZERO));
                 self.pending_indents_at_newline += 1;
             }
 
             while self.pending_indents_at_newline > 0 {
-                self.consumed_tokens.push((Token::Indent, Span::zero()));
+                self.consumed_tokens.push((Token::Indent, Span::ZERO));
                 self.pending_indents_at_newline -= 1;
             }
         }
@@ -503,12 +504,10 @@ impl Parser<'_> {
             if let Token::Annotation(_) = self.current.0 {
                 self.advance();
                 self.parse_annotation();
-            } else if let Token::Literal(Variant::String(_)) = self.current.0 {
-                // Allow strings in class body as multiline comments.
-                self.advance();
-                self.consume(TokenType::Newline, "Expected newline after comment string.");
             } else {
-                break;
+                if !self.parse_standalone_string() {
+                    break;
+                }
             }
         }
 
@@ -550,15 +549,12 @@ impl Parser<'_> {
                     can_have_class_or_extends = false;
                 }
 
-                Token::Literal(literal) => {
-                    if literal.typ() == VariantType::String {
-                        // Allow strings in class body as multiline comments.
-                        self.advance();
-                        self.consume(TokenType::Newline, "Expected newline after comment string.");
+                Token::Literal(_) => {
+                    if !(self.parse_standalone_string()) {
+                        // [[fallthrough]]
+                        // No tokens are allowed between script annotations and class/extends.
+                        can_have_class_or_extends = false;
                     }
-
-                    // No tokens are allowed between script annotations and class/extends.
-                    can_have_class_or_extends = false;
                 }
 
                 _ => {
@@ -785,8 +781,16 @@ impl Parser<'_> {
                     class_end = true;
                 }
                 Token::Literal(Variant::String(_)) => {
-                    self.advance();
-                    self.consume(TokenType::Newline, "Expected newline after comment string.");
+                    if !self.parse_standalone_string() {
+                        // [[fallthrough]];
+
+                        self.advance();
+                        // TODO: proper formatting
+                        self.push_error(format!(
+                            "Unexpected {:?} in class body.",
+                            self.previous().0
+                        ));
+                    }
                 }
                 _ => {
                     self.advance();
@@ -2323,7 +2327,7 @@ impl Parser<'_> {
             ));
         };
 
-        let mut elements: HashMap<StringName, usize> = HashMap::new();
+        let mut elements: HashMap<StringName, isize> = HashMap::new();
 
         do_while!({
             if matches!(self.current.0, Token::BraceClose) {
@@ -2512,6 +2516,11 @@ impl Parser<'_> {
             Property::Inline(mut inline_property) => {
                 let (function, _guard) = self.alloc_node::<FunctionNode>();
                 let (identifier, identifier_guard) = self.alloc_node::<IdentifierNode>();
+
+                if self.version().uses_synthetic_getter_setter_identifiers {
+                    self.reset_span(identifier, Span::SYNTHETIC);
+                }
+
                 drop(identifier_guard);
 
                 let name = format!(
@@ -2606,7 +2615,13 @@ impl Parser<'_> {
                 }
 
                 let (identifier, identifier_guard) = self.alloc_node::<IdentifierNode>();
+
+                if self.version().uses_synthetic_getter_setter_identifiers {
+                    self.reset_span(identifier, Span::SYNTHETIC);
+                }
+
                 drop(identifier_guard);
+
                 let name = format!(
                     "@{}_getter",
                     self.node_pool[self.node_pool[variable].base.identifier.unwrap()]
@@ -2825,6 +2840,10 @@ impl Parser<'_> {
 
     fn parse_type(&mut self, allow_void: bool) -> Option<NodeRef<TypeNode>> {
         let (node, _guard) = self.alloc_node::<TypeNode>();
+
+        if self.version().has_122281_span_changes {
+            self.reset_span(node, self.current.1);
+        }
 
         if self.current_is_identifier() {
             self.advance();
@@ -3744,7 +3763,7 @@ impl Parser<'_> {
                     let dummy = LiteralNode {
                         value: Variant::Nil(Nil),
                     };
-                    let r = pool.push((dummy, Span::zero()));
+                    let r = pool.push((dummy, Span::ZERO));
                     r.upcast()
                 }
 
@@ -3860,6 +3879,18 @@ impl Parser<'_> {
         }
 
         Some(previous_operand)
+    }
+
+    fn parse_standalone_string(&mut self) -> bool {
+        // Standalone string as comments were deprecated in 4.8
+        if let Token::Literal(Variant::String(_)) = self.current.0 {
+            // For compatibility we allow standalone strings without erroring.
+            self.advance();
+            self.consume(TokenType::Newline, "Expected newline after comment string.");
+            true
+        } else {
+            false
+        }
     }
 }
 

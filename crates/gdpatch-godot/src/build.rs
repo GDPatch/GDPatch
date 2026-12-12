@@ -192,6 +192,19 @@ pub struct GDScriptV2Build {
     ///
     /// [`f3bf75fbb4edf5d73cdedaf196fdcd358e031c82`]: https://github.com/godotengine/godot/commit/f3bf75fbb4edf5d73cdedaf196fdcd358e031c82
     pub has_77744_suite_changes: bool,
+
+    /// Whether the identifiers for getter and setter functions are marked with synthetic spans.
+    /// Official builds changed this in [`776bf054c322d0e55529054fb44ad0d195dd7f61`] (4.8).
+    ///
+    /// [`776bf054c322d0e55529054fb44ad0d195dd7f61`]: https://github.com/godotengine/godot/commit/776bf054c322d0e55529054fb44ad0d195dd7f61
+    pub uses_synthetic_getter_setter_identifiers: bool,
+
+    /// Whether the spanning changes for the "not all code paths return a value" error added in
+    /// #122281 exist. Official builds changed this in [`ed5067022aab3f0a4151b1831db59882adb7b9f1`]
+    /// (4.8).
+    ///
+    /// [`ed5067022aab3f0a4151b1831db59882adb7b9f1`]: https://github.com/godotengine/godot/commit/ed5067022aab3f0a4151b1831db59882adb7b9f1
+    pub has_122281_span_changes: bool,
 }
 
 pub fn deserialize_tokenizer_version<'de, D>(
@@ -435,6 +448,21 @@ pub struct SerializedGDScriptBuild {
     /// [`f3bf75fbb4edf5d73cdedaf196fdcd358e031c82`]: https://github.com/godotengine/godot/commit/f3bf75fbb4edf5d73cdedaf196fdcd358e031c82
     #[serde(default)]
     pub has_77744_suite_changes: Option<bool>,
+
+    /// Whether the identifiers for getter and setter functions are marked with synthetic spans.
+    /// Official builds changed this in [`776bf054c322d0e55529054fb44ad0d195dd7f61`] (4.8).
+    ///
+    /// [`776bf054c322d0e55529054fb44ad0d195dd7f61`]: https://github.com/godotengine/godot/commit/776bf054c322d0e55529054fb44ad0d195dd7f61
+    #[serde(default)]
+    pub uses_synthetic_getter_setter_identifiers: Option<bool>,
+
+    /// Whether the spanning changes for the "not all code paths return a value" error added in
+    /// #122281 exist. Official builds changed this in [`ed5067022aab3f0a4151b1831db59882adb7b9f1`]
+    /// (4.8).
+    ///
+    /// [`ed5067022aab3f0a4151b1831db59882adb7b9f1`]: https://github.com/godotengine/godot/commit/ed5067022aab3f0a4151b1831db59882adb7b9f1
+    #[serde(default)]
+    pub has_122281_span_changes: Option<bool>,
 }
 
 macro_rules! expand_resolve {
@@ -495,6 +523,8 @@ impl SerializedGDScriptBuild {
                 allow_keywords_as_attributes,
                 has_72979_annotation_parsing,
                 has_77744_suite_changes,
+                uses_synthetic_getter_setter_identifiers,
+                has_122281_span_changes,
             })),
 
             // inherit from parent
@@ -533,6 +563,8 @@ impl SerializedGDScriptBuild {
                     allow_keywords_as_attributes,
                     has_72979_annotation_parsing,
                     has_77744_suite_changes,
+                    uses_synthetic_getter_setter_identifiers,
+                    has_122281_span_changes,
                 }))
             }
 

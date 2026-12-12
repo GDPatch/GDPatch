@@ -1,4 +1,5 @@
 //! Godot encrypted file access. See core/io/file_access_encrypted.cpp.
+// DIFF: core/io/file_access_encrypted.h core/io/file_access_encrypted.cpp
 
 use crate::Error;
 use aes::cipher::{AsyncStreamCipher, KeyIvInit};
