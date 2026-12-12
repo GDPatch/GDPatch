@@ -218,6 +218,16 @@ impl GDPatch {
         let existing = self.mods.write().replace(mods);
         assert!(existing.is_none(), "ran mod initialization twice!");
 
+        #[cfg(feature = "dotnet")]
+        {
+            let dotnet_dir = self.root_directory.join("dotnet");
+            std::fs::create_dir_all(&dotnet_dir).context("failed to create dotnet directory")?;
+            let interface = gdpatch_dotnet::interface::GDPatchDotnetInterface::new(
+                crate::ipc::IpcStream::process_for_dotnet,
+            );
+            gdpatch_dotnet::init(&dotnet_dir, interface)?;
+        }
+
         Ok(())
     }
 

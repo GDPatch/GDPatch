@@ -91,37 +91,28 @@ impl IpcStream {
         }
     }
 
-    fn process_command(&mut self, str: &str) -> color_eyre::Result<()> {
-        let command: Sequenced<IpcCommand> = serde_json::from_str(str)?;
-        let seq = command.seq;
-
-        match command.data {
+    pub fn process_command(command: &IpcCommand) -> color_eyre::Result<Option<IpcResponse>> {
+        match command {
             IpcCommand::GetModList => {
                 let gdpatch = GDPatch::instance();
                 let mods = gdpatch.mods.read();
                 let mods = mods.as_ref().expect("mods should be initialized");
                 let mod_infos = mods.0.values().map(|m| m.info.clone()).collect();
-                self.submit_response(seq, IpcResponse::ModList { value: mod_infos })?;
+                Ok(Some(IpcResponse::ModList { value: mod_infos }))
             }
             IpcCommand::GetRootDirectory => {
                 let gdpatch = GDPatch::instance();
                 let root_directory = gdpatch.get_root_directory();
-                self.submit_response(
-                    seq,
-                    IpcResponse::RootDirectory {
-                        value: root_directory,
-                    },
-                )?;
+                Ok(Some(IpcResponse::RootDirectory {
+                    value: root_directory,
+                }))
             }
             IpcCommand::GetModDirectory { mod_id } => {
                 let gdpatch = GDPatch::instance();
-                let mod_directory = gdpatch.get_mod_directory(&mod_id);
-                self.submit_response(
-                    seq,
-                    IpcResponse::ModDirectory {
-                        value: mod_directory,
-                    },
-                )?;
+                let mod_directory = gdpatch.get_mod_directory(mod_id);
+                Ok(Some(IpcResponse::ModDirectory {
+                    value: mod_directory,
+                }))
             }
             IpcCommand::GetConfigOption {
                 mod_id,
@@ -129,8 +120,8 @@ impl IpcStream {
                 option,
             } => {
                 let gdpatch = GDPatch::instance();
-                let value = gdpatch.get_config_option(&mod_id, &section, &option);
-                self.submit_response(seq, IpcResponse::ConfigOption { value })?;
+                let value = gdpatch.get_config_option(mod_id, section, option);
+                Ok(Some(IpcResponse::ConfigOption { value }))
             }
             IpcCommand::SetConfigOption {
                 mod_id,
@@ -139,11 +130,13 @@ impl IpcStream {
                 value,
             } => {
                 let gdpatch = GDPatch::instance();
-                gdpatch.set_config_option(&mod_id, &section, &option, value)?;
+                gdpatch.set_config_option(mod_id, section, option, value.clone())?;
+                Ok(None)
             }
             IpcCommand::LogMessage { level, message } => {
                 let message = message.trim();
                 log!(target: "godot", level, "{message}");
+                Ok(None)
             }
             IpcCommand::LogError {
                 function,
@@ -169,17 +162,61 @@ impl IpcStream {
                 } else {
                     tracing::error!(target: "godot", error_type, function, file, line, code, "{rationale}");
                 }
+                Ok(None)
             }
         }
-
-        Ok(())
     }
 
-    fn submit_response(&mut self, seq: usize, data: IpcResponse) -> color_eyre::Result<()> {
-        let data = Sequenced::<IpcResponse> { seq, data };
-        let mut str = serde_json::to_vec(&data)?;
-        str.push(b'\n');
-        self.queued_messages.push_back(str);
+    #[cfg(feature = "dotnet")]
+    pub unsafe extern "C" fn process_for_dotnet(
+        str: *mut gdpatch_dotnet::interface::GDPatchDotnetString,
+    ) -> *mut gdpatch_dotnet::interface::GDPatchDotnetString {
+        let command = unsafe { str.as_ref_unchecked() };
+        let command = match serde_json::from_str::<IpcCommand>(command.as_str()) {
+            Ok(command) => command,
+            Err(err) => {
+                tracing::error!(%err, "failed to parse dotnet command");
+                return std::ptr::null_mut();
+            }
+        };
+
+        let response = match Self::process_command(&command) {
+            Ok(response) => response,
+            Err(err) => {
+                tracing::error!(%err, "failed to process dotnet command");
+                return std::ptr::null_mut();
+            }
+        };
+        let Some(response) = response else {
+            return std::ptr::null_mut();
+        };
+
+        let response = match serde_json::to_string(&response) {
+            Ok(response) => response,
+            Err(err) => {
+                tracing::error!(%err, "failed to serialize dotnet response");
+                return std::ptr::null_mut();
+            }
+        };
+
+        let str = gdpatch_dotnet::interface::GDPatchDotnetString::from(response);
+        Box::leak(Box::new(str))
+    }
+
+    fn process_line(&mut self, str: &str) -> color_eyre::Result<()> {
+        let command: Sequenced<IpcCommand> = serde_json::from_str(str)?;
+        let seq = command.seq;
+
+        if let Some(response) = Self::process_command(&command.data)? {
+            let response = Sequenced::<IpcResponse> {
+                seq,
+                data: response,
+            };
+
+            let mut str = serde_json::to_vec(&response)?;
+            str.push(b'\n');
+            self.queued_messages.push_back(str);
+        }
 
         Ok(())
     }
@@ -234,7 +271,7 @@ impl Write for IpcStream {
             }
 
             if !line.is_empty()
-                && let Err(err) = self.process_command(&line)
+                && let Err(err) = self.process_line(&line)
             {
                 tracing::error!(err = %err, line, "failed to process ipc command");
             }
