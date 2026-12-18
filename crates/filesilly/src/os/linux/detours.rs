@@ -6,7 +6,7 @@ use crate::{
     },
     recursion_guard::RecursionGuard,
 };
-use libc::{FILE, c_char, c_int, mode_t, off64_t, size_t, ssize_t, stat64};
+use libc::{FILE, c_char, c_int, off64_t, size_t, ssize_t, stat64};
 use std::{
     ffi::{CStr, OsStr, OsString},
     io::SeekFrom,
@@ -35,14 +35,19 @@ fn resolve<T>(version: &CStr, export: &CStr) -> T {
     }
 }
 
-type OpenFn =
-    unsafe extern "system" fn(filename: *const c_char, flags: c_int, mode: mode_t) -> c_int;
+type OpenFn = unsafe extern "C" fn(filename: *const c_char, flags: c_int, args: ...) -> c_int;
 pub static OPEN_ORIGINAL: LazyLock<OpenFn> = LazyLock::new(|| resolve(c"GLIBC_2.2.5", c"open64"));
 
 #[unsafe(no_mangle)]
-unsafe extern "system" fn open64(filename: *const c_char, flags: c_int, mode: mode_t) -> c_int {
+unsafe extern "C" fn open64(filename: *const c_char, flags: c_int, mut args: ...) -> c_int {
     let span = trace_span!(target: "filesilly::hooks", parent: None, "open");
     let _entered = span.enter();
+
+    let mode = if flags & libc::O_CREAT != 0 || flags & libc::O_TMPFILE == libc::O_TMPFILE {
+        unsafe { args.next_arg::<c_int>() }
+    } else {
+        0
+    };
 
     let Some(result) = RECURSION_GUARD
         .try_with(|r| match r.acquire() {

@@ -6,7 +6,7 @@ use crate::{
     },
     recursion_guard::RecursionGuard,
 };
-use libc::{FILE, c_char, c_int, mode_t, off_t, size_t, ssize_t, stat};
+use libc::{FILE, c_char, c_int, off_t, size_t, ssize_t, stat};
 use std::{
     ffi::{CStr, OsStr, OsString},
     io::SeekFrom,
@@ -23,7 +23,7 @@ unsafe extern "C" {
     unsafe fn libsystem_kernel_open_nocancel(
         filename: *const c_char,
         flags: c_int,
-        mode: mode_t,
+        args: ...
     ) -> c_int;
     #[link_name = "fclose"]
     unsafe fn libc_fclose(stream: *mut FILE) -> c_int;
@@ -56,13 +56,15 @@ thread_local! {
     static RECURSION_GUARD: RecursionGuard = const { RecursionGuard::new() };
 }
 
-unsafe extern "system" fn open_detour(
-    filename: *const c_char,
-    flags: c_int,
-    mode: mode_t,
-) -> c_int {
+unsafe extern "C" fn open_detour(filename: *const c_char, flags: c_int, mut args: ...) -> c_int {
     let span = trace_span!(target: "filesilly::hooks", parent: None, "open");
     let _entered = span.enter();
+
+    let mode = if flags & libc::O_CREAT != 0 {
+        unsafe { args.next_arg::<c_int>() }
+    } else {
+        0
+    };
 
     let Some(result) = RECURSION_GUARD
         .try_with(|r| match r.acquire() {
@@ -76,7 +78,9 @@ unsafe extern "system" fn open_detour(
         .flatten()
     else {
         // forward unmodified call
-        unsafe { return libsystem_kernel_open_nocancel(filename, flags, mode) }
+        unsafe {
+            return libsystem_kernel_open_nocancel(filename, flags, mode);
+        }
     };
 
     match result {
