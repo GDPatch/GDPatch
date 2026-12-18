@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::ffi::{CStr, c_void};
 use std::io::ErrorKind;
 use std::{io, slice};
 use windows::Wdk::Storage::FileSystem::RtlDosPathNameToNtPathName_U_WithStatus;
@@ -14,8 +15,11 @@ use windows::Win32::Foundation::{
     STATUS_PIPE_BROKEN, STATUS_POSSIBLE_DEADLOCK, STATUS_QUOTA_EXCEEDED, STATUS_RESOURCE_IN_USE,
     STATUS_SUCCESS, STATUS_TIMEOUT, STATUS_TOO_MANY_LINKS, STATUS_UNSUCCESSFUL, UNICODE_STRING,
 };
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::WindowsProgramming::RtlFreeUnicodeString;
-use windows::core::{HRESULT, PCWSTR};
+use windows::core::{HRESULT, PCSTR, PCWSTR};
+
+use crate::Error;
 
 #[derive(Debug, Default)]
 struct OwnedUnicodeString(pub UNICODE_STRING);
@@ -144,5 +148,25 @@ pub fn io_error_to_status(error: &io::Error) -> NTSTATUS {
         ErrorKind::UnexpectedEof => STATUS_END_OF_FILE,
         ErrorKind::OutOfMemory => STATUS_NO_MEMORY,
         _ => STATUS_UNSUCCESSFUL,
+    }
+}
+
+pub fn get_export(module: &CStr, export: &CStr) -> crate::Result<*const c_void> {
+    unsafe {
+        let wide_module = module
+            .to_bytes_with_nul()
+            .iter()
+            .map(|c| *c as u16)
+            .collect::<Vec<_>>();
+
+        let module = LoadLibraryW(PCWSTR(wide_module.as_ptr())).map_err(Error::from_windows)?;
+
+        match GetProcAddress(module, PCSTR(export.as_ptr().cast::<u8>())) {
+            Some(ptr) => Ok(ptr as *const std::ffi::c_void),
+            None => {
+                let win_err = windows::core::Error::from_thread();
+                Err(Error::from_windows(win_err))
+            }
+        }
     }
 }

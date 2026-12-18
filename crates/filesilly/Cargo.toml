@@ -17,8 +17,5 @@ identity-hash.workspace = true
 windows.workspace = true
 retour.workspace = true
 
-[target.'cfg(target_os = "linux")'.dependencies]
-retour.workspace = true
-
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

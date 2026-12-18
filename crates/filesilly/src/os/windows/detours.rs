@@ -1,4 +1,4 @@
-use crate::hook::{LockDetour, SillyHook};
+use super::hook::{LockDetour, SillyHook};
 use crate::os::windows::WrappedHandle;
 use crate::os::windows::util::{io_error_to_status, normalize_unicode_string_path};
 use crate::recursion_guard::RecursionGuard;

@@ -1,4 +1,5 @@
 mod detours;
+mod hook;
 mod util;
 
 use crate::os::windows::detours::{
@@ -11,21 +12,13 @@ use crate::{Error, Filesilly, HeapStream, StreamFactory};
 use dashmap::DashMap;
 use detours::NT_CREATE_FILE_HOOK;
 use identity_hash::{BuildIdentityHasher, IdentityHashable};
-use std::ffi::CStr;
 use std::hash::{Hash, Hasher};
 use std::iter::once;
-use std::os::raw::c_void;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle};
 use windows::Win32::System::Threading::{CreateEventW, GetCurrentProcess};
-use windows::{
-    Win32::{
-        Foundation::HANDLE,
-        System::LibraryLoader::{GetProcAddress, LoadLibraryW},
-    },
-    core::{PCSTR, PCWSTR},
-};
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 #[repr(transparent)]
@@ -164,26 +157,6 @@ impl Error {
         Self::System {
             code: error.code().0 as u32,
             message: error.message(),
-        }
-    }
-}
-
-pub fn get_export(module: &CStr, export: &CStr) -> crate::Result<*const c_void> {
-    unsafe {
-        let wide_module = module
-            .to_bytes_with_nul()
-            .iter()
-            .map(|c| *c as u16)
-            .collect::<Vec<_>>();
-
-        let module = LoadLibraryW(PCWSTR(wide_module.as_ptr())).map_err(Error::from_windows)?;
-
-        match GetProcAddress(module, PCSTR(export.as_ptr().cast::<u8>())) {
-            Some(ptr) => Ok(ptr as *const std::ffi::c_void),
-            None => {
-                let win_err = windows::core::Error::from_thread();
-                Err(Error::from_windows(win_err))
-            }
         }
     }
 }

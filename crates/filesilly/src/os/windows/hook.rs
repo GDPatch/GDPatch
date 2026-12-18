@@ -1,6 +1,5 @@
-#![allow(dead_code)]
-
-use crate::{Error, os};
+use super::util::get_export;
+use crate::Error;
 use retour::{Function, GenericDetour, HookableWith};
 use std::ffi::CStr;
 use std::mem;
@@ -17,7 +16,7 @@ pub struct SillyHook<T: HookableWith<D>, D: Function> {
 impl<T: HookableWith<D>, D: Function> SillyHook<T, D> {
     fn hook(module: &CStr, export: &CStr, detour: D) -> crate::Result<GenericDetour<T>> {
         unsafe {
-            let export = os::get_export(module, export)?;
+            let export = get_export(module, export)?;
             let export: T = mem::transmute_copy(&export);
             GenericDetour::new(export, detour).map_err(|_| Error::Hook)
         }

@@ -9,8 +9,6 @@ use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 use thiserror::Error;
 
-#[cfg(not(target_os = "macos"))]
-mod hook;
 mod os;
 mod recursion_guard;
 

@@ -6,10 +6,9 @@ use dashmap::DashMap;
 use identity_hash::{BuildIdentityHasher, IdentityHashable};
 use libc::c_int;
 use std::{
-    ffi::CStr,
     fs::File,
     hash::{Hash, Hasher},
-    os::{fd::AsRawFd, raw::c_void},
+    os::fd::AsRawFd,
     path::{Path, PathBuf},
 };
 
@@ -76,9 +75,4 @@ pub fn init(base_path: &[&Path], factory: Box<dyn StreamFactory>) -> crate::Resu
     Filesilly::setup(platform, factory);
 
     Ok(())
-}
-
-#[allow(dead_code)]
-pub fn get_export(_version: &CStr, _export: &CStr) -> crate::Result<*const c_void> {
-    unimplemented!()
 }
