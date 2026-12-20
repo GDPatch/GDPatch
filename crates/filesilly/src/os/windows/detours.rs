@@ -249,7 +249,21 @@ unsafe extern "system" fn read_file_detour(
             length,
             byte_offset,
             key,
-            |stream, buffer| stream.read(buffer),
+            |stream, mut buffer| {
+                let original_length = buffer.len();
+                while !buffer.is_empty() {
+                    match stream.read(buffer) {
+                        Ok(0) => break,
+                        Err(e) => return Err(e),
+                        Ok(n) => {
+                            buffer = &mut buffer[n..];
+                        }
+                    }
+                }
+
+                let amount_read = original_length - buffer.len();
+                Ok(amount_read)
+            },
         )
     }) else {
         // forward unmodified call
