@@ -202,7 +202,7 @@ impl<'v, 's> TokenizerText<'v, 's> {
             self.push_error("Expected annotation identifier after \"@\".".into());
         }
 
-        while self.peek(0).is_xid_continue() {
+        while UnicodeXID::is_xid_continue(self.peek(0)) {
             // Consume all identifier characters.
             self.advance();
         }
@@ -215,7 +215,7 @@ impl<'v, 's> TokenizerText<'v, 's> {
     fn potential_identifier(&mut self, start_char: char) -> Spanned<Token> {
         let mut only_ascii = start_char.is_ascii();
 
-        while self.peek(0).is_xid_continue() {
+        while UnicodeXID::is_xid_continue(self.peek(0)) {
             let ch = self.advance();
             only_ascii &= ch.is_ascii();
         }
@@ -509,7 +509,7 @@ impl<'v, 's> TokenizerText<'v, 's> {
         // Detect extra decimal point.
         if !has_error && has_decimal && self.peek(0) == '.' && self.peek(1) != '.' {
             self.push_single_char_error("Cannot use a decimal point twice in a number.".into());
-        } else if self.peek(0).is_godot_xid_start() || self.peek(0).is_xid_continue() {
+        } else if self.peek(0).is_godot_xid_start() || UnicodeXID::is_xid_continue(self.peek(0)) {
             self.push_error("Invalid numeric notation.".into());
         }
 

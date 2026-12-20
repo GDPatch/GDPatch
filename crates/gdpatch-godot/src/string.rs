@@ -10,7 +10,7 @@ pub trait GodotUnicodeXID {
 
 impl GodotUnicodeXID for char {
     fn is_godot_xid_start(&self) -> bool {
-        *self == '_' || self.is_xid_start()
+        *self == '_' || UnicodeXID::is_xid_start(*self)
     }
 }
 

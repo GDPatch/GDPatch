@@ -27,7 +27,7 @@ use color_eyre::eyre::bail;
 use core::panic;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
-use std::f64;
+use std::f64::consts::{PI, TAU};
 use std::mem;
 use std::rc::Rc;
 use tracing::error;
@@ -3855,8 +3855,8 @@ impl Parser<'_> {
         drop(guard);
 
         self.node_pool[node].value = match self.previous().0 {
-            Token::ConstPi => f64::consts::PI.into(),
-            Token::ConstTau => f64::consts::TAU.into(),
+            Token::ConstPi => PI.into(),
+            Token::ConstTau => TAU.into(),
             Token::ConstInf => f64::INFINITY.into(),
             Token::ConstNan => f64::NAN.into(),
             _ => unreachable!(),
