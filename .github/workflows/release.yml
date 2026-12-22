@@ -26,12 +26,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: "false"
 
       - name: Download artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: dist
           pattern: gdpatch-loader-*
@@ -43,7 +43,7 @@ jobs:
           sed -i -z 's/^\s*//; s/\s*$//' ${{ github.workspace }}-CHANGELOG.md
 
       - name: Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           body_path: ${{ github.workspace }}-CHANGELOG.md
           working_directory: dist

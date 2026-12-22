@@ -52,7 +52,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: "false"
 
@@ -71,7 +71,7 @@ jobs:
           echo "ARTIFACT_NAME=$ARTIFACT_NAME" > $GITHUB_OUTPUT
 
       - name: Upload unsigned artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         id: upload-unsigned-artifact
         with:
           name: ${{ matrix.target == 'x86_64-pc-windows-gnu' && 'unsigned-' || '' }}${{ inputs.crate }}-${{ matrix.target }}
@@ -79,7 +79,7 @@ jobs:
           if-no-files-found: "error"
 
       - name: Sign (Windows)
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
         if: ${{ matrix.target == 'x86_64-pc-windows-gnu' }}
         with:
           api-token: "${{ secrets.SIGNPATH_API_TOKEN }}"
@@ -92,7 +92,7 @@ jobs:
           output-artifact-directory: "signed"
 
       - name: Upload signed artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ matrix.target == 'x86_64-pc-windows-gnu' }}
         with:
           name: ${{ inputs.crate }}-${{ matrix.target }}
