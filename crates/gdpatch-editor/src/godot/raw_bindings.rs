@@ -59,11 +59,11 @@ impl RawGDClass {
         Self(imp::GDClassImpl::new(class_name))
     }
 
-    pub fn add_function<Fn, Dummy>(&self, function: Fn)
+    pub fn add_function<Fn, Dummy>(&self, name: &str, function: Fn)
     where
         Fn: WalkableFn<'static, 'static, WalkerImpl, Dummy>,
         Fn: DynamicFn<'static, 'static, ConverterImpl, Dummy>,
     {
-        self.0.add_function(function)
+        self.0.add_function(name, function)
     }
 }

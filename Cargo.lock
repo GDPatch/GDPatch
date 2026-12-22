@@ -572,6 +572,7 @@ dependencies = [
 name = "gdpatch-editor"
 version = "0.2.5"
 dependencies = [
+ "gdpatch-godot",
  "gobbind",
  "thiserror 2.0.12",
 ]

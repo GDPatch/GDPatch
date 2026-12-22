@@ -695,12 +695,12 @@ pub struct Span {
 
 impl Span {
     /// Creates a span between two positions.
-    pub(crate) const fn new(start: Position, end: Position) -> Self {
+    pub const fn new(start: Position, end: Position) -> Self {
         Self { start, end }
     }
 
     /// Returns a span with start/end position 0:0.
-    pub(crate) const ZERO: Self = {
+    pub const ZERO: Self = {
         let position = Position { line: 0, column: 0 };
 
         Self {
@@ -709,7 +709,7 @@ impl Span {
         }
     };
 
-    pub(crate) const SYNTHETIC: Self = {
+    pub const SYNTHETIC: Self = {
         let position = Position {
             line: -1,
             column: -1,
