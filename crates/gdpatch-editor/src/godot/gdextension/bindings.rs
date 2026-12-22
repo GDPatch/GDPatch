@@ -11,7 +11,7 @@ use crate::godot::gdextension::sys::{
 use crate::godot::gdextension::variant::GDExtensionVariant;
 use crate::godot::raw_bindings::{ConverterError, ConverterImpl, WalkerImpl};
 use gobbind::{
-    Consumes, Converter, DynamicFn, FunctionInfo, Provides, WalkArgument, WalkReturn, WalkableFn,
+    Consumes, Converter, DynamicFn, Provides, WalkArgument, WalkReturn, WalkableFn,
 };
 use std::mem::ManuallyDrop;
 use std::{ffi::c_void, ptr};
@@ -242,32 +242,62 @@ impl Consumes<'_, ()> for PtrcallConverter {
     }
 }
 
-impl WalkArgument<'_, *const ()> for WalkerImpl {
-    fn walk(&mut self) -> Result<(), Self::Error> {
-        let argument = OwnedArgument {
-            type_: GDExtensionVariantType::Int,
-            metadata: POINTER_SIZE_METADATA,
-            ..Default::default()
-        };
+macro_rules! impl_for_ptr {
+    ($($constness:ident)*) => {$(
+        impl WalkArgument<'_, *$constness ()> for WalkerImpl {
+            fn walk(&mut self) -> Result<(), Self::Error> {
+                let argument = OwnedArgument {
+                    type_: GDExtensionVariantType::Int,
+                    metadata: POINTER_SIZE_METADATA,
+                    ..Default::default()
+                };
+        
+                self.0.arguments.push(argument);
+                Ok(())
+            }
+        }
+        
+        impl Provides<'_, *$constness ()> for VariantConverter {
+            fn provide(&mut self) -> Result<*$constness (), Self::Error> {
+                let ptr: i64 = self.provide()?;
+                Ok(ptr as *$constness ())
+            }
+        }
+        
+        impl Provides<'_, *$constness ()> for PtrcallConverter {
+            fn provide(&mut self) -> Result<*$constness (), Self::Error> {
+                let ptr: i64 = self.provide()?;
+                Ok(ptr as *$constness ())
+            }
+        }
+    
+        impl WalkReturn<'_, *$constness ()> for WalkerImpl {
+            fn walk(&mut self) -> Result<(), Self::Error> {
+                self.0.return_type = Some(OwnedArgument {
+                    type_: GDExtensionVariantType::Int,
+                    metadata: POINTER_SIZE_METADATA,
+                    ..Default::default()
+                });
+        
+                Ok(())
+            }
+        }
+    
+        impl Consumes<'_, *$constness ()> for VariantConverter {
+            fn consume(&mut self, value: *$constness ()) -> Result<(), Self::Error> {
+                self.consume(value as i64)
+            }
+        }
 
-        self.0.arguments.push(argument);
-        Ok(())
-    }
+        impl Consumes<'_, *$constness ()> for PtrcallConverter {
+            fn consume(&mut self, value: *$constness ()) -> Result<(), Self::Error> {
+                self.consume(value as i64)
+            }
+        }
+    )*};
 }
 
-impl Provides<'_, *const ()> for VariantConverter {
-    fn provide(&mut self) -> Result<*const (), Self::Error> {
-        let ptr: i64 = self.provide()?;
-        Ok(ptr as *const ())
-    }
-}
-
-impl Provides<'_, *const ()> for PtrcallConverter {
-    fn provide(&mut self) -> Result<*const (), Self::Error> {
-        let ptr: i64 = self.provide()?;
-        Ok(ptr as *const ())
-    }
-}
+impl_for_ptr!(const mut);
 
 #[derive(Debug)]
 pub enum ConverterState {
@@ -412,16 +442,12 @@ impl GDClassImpl {
         }
     }
 
-    pub fn add_function<Fn, Dummy>(&self, function: Fn)
+    pub fn add_function<Fn, Dummy>(&self, name: &str, function: Fn)
     where
         Fn: WalkableFn<'static, 'static, WalkerImpl, Dummy>,
         Fn: DynamicFn<'static, 'static, ConverterImpl, Dummy>,
     {
-        let Some(info) = FunctionInfo::of::<Fn>() else {
-            panic!("cannot bind a function without reflection info")
-        };
-
-        let name = GDExtensionStringName::from(info.name());
+        let name = GDExtensionStringName::from(name);
 
         let mut walker = WalkerImpl(WalkerState::default());
         let Ok(()) = function.walk(&mut walker);

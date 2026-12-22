@@ -4,6 +4,8 @@ extends EditorPlugin
 var _export_platform := GDPatchExportPlatform.new()
 var _export_plugin := GDPatchExportPlugin.new()
 
+const ExportedThings = preload("res://addons/gdpatch-editor/ffi.gd").ExportedThings
+
 func _enter_tree():
 	print("woof")
 
@@ -12,8 +14,9 @@ func _enter_tree():
 	
 	print("bark bark")
 	var buf = PackedByteArray([1, 2, 3])
-	var result = GDPatchFFI.test_fn(10, buf)
-	print(result)
+	
+	var thing = ExportedThings.new()
+	ExportedThings.test_fn(10, PackedByteArray([1, 2, 3]))
 
 func _exit_tree():
 	print("bye")
