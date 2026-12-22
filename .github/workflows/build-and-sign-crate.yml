@@ -40,7 +40,7 @@ jobs:
             filename: lib${{ inputs.crate }}.so
 
           - target: aarch64-apple-darwin
-            host: macos-latest
+            host: macos-26-intel
             filename: lib${{ inputs.crate }}.dylib
 
     name: Build for ${{ matrix.target }}
