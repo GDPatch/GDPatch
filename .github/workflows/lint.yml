@@ -17,7 +17,7 @@ jobs:
             host: ubuntu-latest
 
           - target: aarch64-apple-darwin
-            host: macos-latest
+            host: macos-26-intel
 
     name: Lint for ${{ matrix.target }}
     runs-on: ${{ matrix.host }}
