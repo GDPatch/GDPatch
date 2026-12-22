@@ -67,6 +67,7 @@ fn generate_exports_file() -> color_eyre::Result<()> {
 
 fn main() -> color_eyre::Result<()> {
     println!("cargo:rerun-if-changed=windows_exports.txt");
+    println!("cargo:rerun-if-changed=icon.ico");
 
     if env::var_os("CARGO_CFG_WINDOWS").is_some() {
         generate_exports_file()?;
@@ -76,6 +77,18 @@ fn main() -> color_eyre::Result<()> {
             // symbols.o : warning LNK4104: export of symbol 'DllGetClassObject' should be PRIVATE
             println!("cargo:rustc-link-arg=/ignore:4104");
         }
+
+        let mut res = winresource::WindowsResource::new();
+        let res = res
+            .set("ProductName", "GDPatch")
+            .set("FileDescription", "GDPatch")
+            .set_icon("icon.ico");
+
+        if cfg!(unix) {
+            res.set_windres_path("x86_64-w64-mingw32-windres");
+        }
+
+        res.compile()?;
     }
 
     Ok(())

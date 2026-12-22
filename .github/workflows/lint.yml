@@ -5,45 +5,44 @@ on:
       - main
   pull_request:
 
-# Make sure CI fails on all warnings, including Clippy lints
-env:
-  RUSTFLAGS: "-Dwarnings"
-
 jobs:
-  lint-win:
-    runs-on: windows-latest
+  lint:
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-pc-windows-gnu
+            host: ubuntu-latest
+
+          - target: x86_64-unknown-linux-gnu
+            host: ubuntu-latest
+
+          - target: aarch64-apple-darwin
+            host: macos-26-intel
+
+    name: Lint for ${{ matrix.target }}
+    runs-on: ${{ matrix.host }}
+
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+      RUSTFLAGS: "-Dwarnings" # Make sure CI fails on all warnings, including Clippy lints
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          toolchain: nightly-2026-08-01
-          components: rustfmt, clippy
-      - name: Setup cache
-        uses: Swatinem/rust-cache@v2
+          persist-credentials: "false"
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-env
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Install rustfmt
+        run: rustup component add rustfmt
 
       - name: Run rustfmt
         run: cargo fmt --check
+
       - name: Run Clippy
-        run: cargo clippy --all-features
-
-  lint-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          toolchain: nightly-2026-08-01
-          components: rustfmt, clippy
-      - name: Setup cache
-        uses: Swatinem/rust-cache@v2
-
-      - name: Run rustfmt
-        run: cargo fmt --check
-      - name: Run Clippy
-        run: cargo clippy --all-features
+        run: cargo clippy --all-features --target ${{ matrix.target }}

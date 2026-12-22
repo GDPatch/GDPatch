@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 [build-dependencies]
 color-eyre.workspace = true
 indexmap.workspace = true
+winresource.workspace = true
 
 [dependencies]
 gdpatch.workspace = true
@@ -25,9 +26,4 @@ ctor.workspace = true
 [target.'cfg(windows)'.dependencies]
 retour.workspace = true
 once_cell.workspace = true
-
-[target.'cfg(windows)'.dependencies.windows]
-workspace = true
-features = [
-    "Win32_System_SystemInformation",
-]
+windows = { workspace = true, features = ["Win32_System_SystemInformation"] }
