@@ -28,7 +28,7 @@ jobs:
             filename: libgdpatch_loader.so
 
           - target: aarch64-apple-darwin
-            os: macos-latest
+            os: macos-26-intel
             filename: libgdpatch_loader.dylib
 
           #- target: x86_64-apple-darwin
