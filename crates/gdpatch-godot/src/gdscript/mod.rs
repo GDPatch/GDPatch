@@ -324,6 +324,12 @@ pub enum Token {
 }
 
 impl Token {
+    pub fn newline() -> Self {
+        Self::Newline {
+            continuation: false,
+        }
+    }
+
     pub fn typ(&self) -> TokenType {
         match self {
             Self::Empty => TokenType::Empty,

@@ -1,0 +1,22 @@
+[package]
+name = "gdpatch-editor"
+description = "GDExtension plugin for the Godot editor"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+default = ["gdextension"]
+
+gdextension = []
+gdnative = []
+
+double-precision = []
+
+[dependencies]
+gobbind = { path = "../gobbind" }
+thiserror.workspace = true
