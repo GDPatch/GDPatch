@@ -1,11 +1,14 @@
-#[cfg(feature = "gdnative")]
-compile_error!("GDNative isn't implemented yet");
+// #[cfg(feature = "gdnative")]
+// compile_error!("GDNative isn't implemented yet");
+//
+// #[cfg(any(
+//     all(not(feature = "gdnative"), not(feature = "gdextension")),
+//     all(feature = "gdnative", feature = "gdextension")
+// ))]
+// compile_error!("exactly one of the gdnative or gdextension features must be enabled");
 
-#[cfg(any(
-    all(not(feature = "gdnative"), not(feature = "gdextension")),
-    all(feature = "gdnative", feature = "gdextension")
-))]
-compile_error!("exactly one of the gdnative or gdextension features must be enabled");
+#[cfg(not(feature = "gdextension"))]
+compile_error!("GDExtension is the only currently supported target");
 
 #[cfg(feature = "gdextension")]
 mod gdextension;

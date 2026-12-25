@@ -16,7 +16,7 @@ name = "codegen"
 default = ["gdextension"]
 
 gdextension = []
-gdnative = []
+# gdnative = []
 
 double-precision = []
 
