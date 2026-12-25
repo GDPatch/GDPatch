@@ -18,3 +18,6 @@ pub use self::buffer::GodotBuffer;
 
 mod raw_bindings;
 pub use self::raw_bindings::{ConverterError, ConverterImpl, RawGDClass, WalkerImpl};
+
+mod allocator;
+pub use self::allocator::GodotAllocator;
