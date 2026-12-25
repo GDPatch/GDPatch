@@ -5,12 +5,12 @@ use crate::godot::gdextension::sys::{
 };
 use crate::godot::gdextension::variant::GDExtensionVariant;
 use std::ffi::c_int;
+use std::fmt::{Debug, Formatter};
 use std::mem::MaybeUninit;
 use std::ptr;
 
 /// Safe wrapper for Godot's `PackedByteArray` type (a reference-counted copy-on-write buffer).
 #[repr(C, align(8))]
-#[derive(Debug)]
 pub struct PackedByteArray([MaybeUninit<u8>; size_of::<*const ()>() * 2]);
 
 const _: () = {
@@ -142,5 +142,11 @@ impl Clone for PackedByteArray {
 
             result.assume_init()
         }
+    }
+}
+
+impl Debug for PackedByteArray {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PackedByteArray").finish_non_exhaustive()
     }
 }
