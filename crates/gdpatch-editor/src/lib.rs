@@ -1,5 +1,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
+use std::cell::RefCell;
 use crate::bindings::{GodotBinder, GodotClass, RuntimeBinder};
 use crate::godot::{GodotBuffer, RawGDClass};
 use gobbind::gobbind;
@@ -18,15 +19,26 @@ pub(crate) struct ExtensionUserData {
 
 #[derive(Debug)]
 struct ExportedThings {
-    something: Option<String>,
+    something: RefCell<Option<String>>,
 }
 
 #[gobbind]
 impl ExportedThings {
-    fn test_fn(x: i64, y: GodotBuffer) -> i64 {
-        println!("x = {x}");
-        println!("y = {:?}", &*y);
+    fn test_fn(&self, x: i64, y: GodotBuffer) -> i64 {
+        let mut guard = self.something.borrow_mut();
+        *guard = Some(format!("{y:?} {x}"));
+        drop(guard);
+        
         x + 10
+    }
+    
+    fn balls(&self) -> String {
+        let guard = self.something.borrow();
+        
+        match &*guard {
+            None => "<null>".to_string(),
+            Some(s) => s.clone(),
+        }
     }
 }
 
@@ -35,7 +47,7 @@ impl GodotClass for ExportedThings {
 
     fn new() -> Self {
         ExportedThings {
-            something: None,
+            something: RefCell::new(None),
         }
     }
 }
@@ -58,4 +70,5 @@ pub(crate) fn deinitialize(_userdata: ExtensionUserData) {
 pub fn register_classes(binder: &mut impl GodotBinder) {
     let mut class = binder.expose::<ExportedThings>();
     class.add_function(ExportedThings::test_fn);
+    class.add_function(ExportedThings::balls);
 }

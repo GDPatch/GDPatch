@@ -17,6 +17,10 @@ func _enter_tree():
 	
 	var thing = ExportedThings.new()
 	print(thing)
+	print(thing.balls())
+	print(thing.test_fn(100, [1, 2, 3]))
+	print(thing.balls())
+	print(thing)
 
 func _exit_tree():
 	print("bye")

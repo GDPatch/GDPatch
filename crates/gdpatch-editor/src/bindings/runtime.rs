@@ -10,6 +10,7 @@ use gobbind::{
 };
 use std::any::TypeId;
 use std::marker::PhantomData;
+use std::mem;
 use std::rc::Rc;
 
 #[derive(Debug)]
@@ -27,14 +28,18 @@ impl RuntimeClass<!> {
     }
 }
 
+fn box_class<Class>(class: Class) -> *mut () {
+    let b = Box::new_in(class, GodotAllocator);
+    let (ptr, GodotAllocator) = Box::into_raw_with_allocator(b);
+    ptr.cast::<()>()
+}
+
 impl<Class> RuntimeClass<Class>
 where
     Class: GodotClass,
 {
     fn allocate() -> *mut () {
-        let b = Box::new_in(Class::new(), GodotAllocator);
-        let (ptr, GodotAllocator) = Box::into_raw_with_allocator(b);
-        ptr.cast::<()>()
+        box_class(Class::new())
     }
 
     fn free(ptr: *mut ()) {
@@ -62,8 +67,8 @@ where
 impl<Class> RuntimeClass<Class> {
     pub fn add_function<F, Dummy>(&mut self, f: F)
     where
-        F: for<'walker> WalkableFn<'static, 'walker, RuntimeWalker<'walker>, Dummy>,
-        F: for<'converter> DynamicFn<'static, 'converter, RuntimeConverter<'converter>, Dummy>,
+        F: WalkableFn<'static, 'static, RuntimeWalker, Dummy>,
+        F: DynamicFn<'static, 'static, RuntimeConverter, Dummy>,
     {
         let wrapped = WrapperFn(f);
         let name = ffi_call_name::<F>();
@@ -71,32 +76,40 @@ impl<Class> RuntimeClass<Class> {
     }
 }
 
-#[derive(Debug)]
-pub struct RuntimeWalker<'inner>(&'inner mut RawWalkerImpl);
+// FIXME: the goal of this walker/converter is to wrap the raw versions with more functionality,
+//  assisted by the code generator. Due to some unfortunate API design and lifetime bounds, wrapping
+//  a function with a different walker is surprisingly challenging without making the API less
+//  ergonomic, so I'm choosing to transmute an `&mut Raw{Walker,Converter}Impl` to
+//  `&mut Runtime{Walker,Converter}`. This is sound, but definitely not required.
 
-impl Walker<'_> for RuntimeWalker<'_> {
+#[derive(Debug)]
+#[repr(transparent)]
+pub struct RuntimeWalker(RawWalkerImpl);
+
+impl Walker<'_> for RuntimeWalker {
     type Error = !;
 }
 
 #[derive(Debug)]
-pub struct RuntimeConverter<'inner>(&'inner mut RawConverterImpl);
+#[repr(transparent)]
+pub struct RuntimeConverter(RawConverterImpl);
 
-impl Converter<'_> for RuntimeConverter<'_> {
+impl Converter<'_> for RuntimeConverter {
     type Error = ConverterError;
 }
 
 macro_rules! delegate_argument {
     ($($ty:ty),*$(,)?) => {
         $(
-        impl WalkArgument<'_, $ty> for RuntimeWalker<'_> {
+        impl WalkArgument<'_, $ty> for RuntimeWalker {
             fn walk(&mut self) -> Result<(), Self::Error> {
-                WalkArgument::<$ty>::walk(self.0)
+                WalkArgument::<$ty>::walk(&mut self.0)
             }
         }
 
-        impl Provides<'_, $ty> for RuntimeConverter<'_> {
+        impl Provides<'_, $ty> for RuntimeConverter {
             fn provide(&mut self) -> Result<$ty, Self::Error> {
-                Provides::<$ty>::provide(self.0)
+                Provides::<$ty>::provide(&mut self.0)
             }
         }
         )*
@@ -106,15 +119,15 @@ macro_rules! delegate_argument {
 macro_rules! delegate_return {
     ($($ty:ty),*$(,)?) => {
         $(
-        impl WalkReturn<'_, $ty> for RuntimeWalker<'_> {
+        impl WalkReturn<'_, $ty> for RuntimeWalker {
             fn walk(&mut self) -> Result<(), Self::Error> {
-                WalkReturn::<$ty>::walk(self.0)
+                WalkReturn::<$ty>::walk(&mut self.0)
             }
         }
 
-        impl Consumes<'_, $ty> for RuntimeConverter<'_> {
+        impl Consumes<'_, $ty> for RuntimeConverter {
             fn consume(&mut self, value: $ty) -> Result<(), Self::Error> {
-                Consumes::<$ty>::consume(self.0, value)
+                Consumes::<$ty>::consume(&mut self.0, value)
             }
         }
         )*
@@ -132,14 +145,16 @@ macro_rules! delegate_wrapper {
     ($trait:ident $param_trait:ident $method_name:ident $inner:ident $outer:ident) => {
         impl<'env, Dummy, Fn> $trait<'env, 'static, $inner, Dummy> for WrapperFn<Fn>
         where
-            Fn: for<'inner> $trait<'env, 'inner, $outer<'inner>, Dummy>,
+            Fn: $trait<'env, 'static, $outer, Dummy>,
         {
-            fn $method_name(
+            fn $method_name<'lt>(
                 &self,
-                walker: &mut $inner,
+                inner: &'lt mut $inner,
             ) -> Result<(), <$inner as $param_trait<'static>>::Error> {
-                let mut wrapped = $outer(walker);
-                self.0.$method_name(&mut wrapped)
+                let wrapped = unsafe {
+                    mem::transmute::<&'lt mut $inner, &'lt mut $outer>(inner)
+                };
+                self.0.$method_name(wrapped)
             }
         }
     };
@@ -148,13 +163,13 @@ macro_rules! delegate_wrapper {
 delegate_wrapper!(WalkableFn Walker walk RawWalkerImpl RuntimeWalker);
 delegate_wrapper!(DynamicFn Converter call_dynamic RawConverterImpl RuntimeConverter);
 
-impl WalkArgument<'_, String> for RuntimeWalker<'_> {
+impl WalkArgument<'_, String> for RuntimeWalker {
     fn walk(&mut self) -> Result<(), Self::Error> {
         WalkArgument::<GodotBuffer>::walk(self)
     }
 }
 
-impl Provides<'_, String> for RuntimeConverter<'_> {
+impl Provides<'_, String> for RuntimeConverter {
     fn provide(&mut self) -> Result<String, Self::Error> {
         let buffer = Provides::<GodotBuffer>::provide(self)?;
         let converted = String::from_utf8(buffer.to_vec()).expect("wtf");
@@ -162,13 +177,13 @@ impl Provides<'_, String> for RuntimeConverter<'_> {
     }
 }
 
-impl WalkReturn<'_, String> for RuntimeWalker<'_> {
+impl WalkReturn<'_, String> for RuntimeWalker {
     fn walk(&mut self) -> Result<(), Self::Error> {
-        WalkArgument::<GodotBuffer>::walk(self)
+        WalkReturn::<GodotBuffer>::walk(self)
     }
 }
 
-impl Consumes<'_, String> for RuntimeConverter<'_> {
+impl Consumes<'_, String> for RuntimeConverter {
     fn consume(&mut self, value: String) -> Result<(), Self::Error> {
         let mut buffer = GodotBuffer::new();
 
@@ -177,6 +192,37 @@ impl Consumes<'_, String> for RuntimeConverter<'_> {
         buffer[..].copy_from_slice(bytes);
 
         Consumes::<GodotBuffer>::consume(self, buffer)
+    }
+}
+
+impl<Class> WalkReturn<'_, Class> for RuntimeWalker where Class: GodotClass {
+    fn walk(&mut self) -> Result<(), Self::Error> {
+        WalkReturn::<*mut ()>::walk(&mut self.0)
+    }
+}
+
+impl<Class> Consumes<'_, Class> for RuntimeConverter where Class: GodotClass {
+    fn consume(&mut self, value: Class) -> Result<(), Self::Error> {
+        let ptr = box_class(value);
+        Consumes::<*mut ()>::consume(&mut self.0, ptr)
+    }
+}
+
+impl<'state, Class> WalkArgument<'state, &'state Class> for RuntimeWalker where Class: GodotClass {
+    fn walk(&mut self) -> Result<(), Self::Error> {
+        WalkArgument::<*mut ()>::walk(&mut self.0)
+    }
+}
+
+impl<'state, Class> Provides<'state, &'state Class> for RuntimeConverter where Class: GodotClass {
+    fn provide(&mut self) -> Result<&'state Class, Self::Error> {
+        let ptr = Provides::<*mut ()>::provide(&mut self.0)?;
+
+        // SAFETY: These pointers are constructed from `allocate` above, which returns a pointer
+        // directly to the data.
+        Ok(unsafe {
+            &*ptr.cast::<Class>()
+        })
     }
 }
 

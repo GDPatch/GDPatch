@@ -202,7 +202,7 @@ impl CodegenClass {
     where
         F: WalkableFn<'static, 'static, CodegenWalker, Dummy>,
     {
-        let mut walker = CodegenWalker::default();
+        let mut walker = CodegenWalker::new(!is_static);
         let Ok(()) = f.walk(&mut walker);
 
         let ffi_name = ffi_call_name::<F>();
@@ -242,13 +242,22 @@ struct Argument {
     pub converter_expr: Vec<CodegenToken>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct CodegenWalker {
+    waiting_for_receiver: bool,
     arguments: Vec<Argument>,
     return_type: Option<Argument>,
 }
 
 impl CodegenWalker {
+    fn new(has_receiver: bool) -> Self {
+        Self {
+            waiting_for_receiver: has_receiver,
+            arguments: Vec::new(),
+            return_type: None,
+        }
+    }
+
     fn push_argument(
         &mut self,
         ty: impl Into<Cow<'static, str>>,
@@ -278,6 +287,8 @@ impl CodegenWalker {
         ffi_class: &str,
         ffi_name: String,
     ) -> Vec<Token> {
+        assert!(!self.waiting_for_receiver, "non-static function missing receiver");
+
         // func <name>(...) -> ...:
         let mut tokens = Vec::new();
 
@@ -433,6 +444,52 @@ impl WalkReturn<'_, String> for CodegenWalker {
                 Token::ParenthesisClose.into(),
             ],
         );
+        Ok(())
+    }
+}
+
+impl<Class> WalkReturn<'_, Class> for CodegenWalker
+where
+    Class: GodotClass,
+{
+    fn walk(&mut self) -> Result<(), Self::Error> {
+        self.set_return(
+            Class::NAME,
+            vec![
+                Token::Identifier(Class::NAME.to_owned()).into(),
+                Token::Period.into(),
+                Token::Identifier("new".to_owned()).into(),
+                Token::ParenthesisOpen.into(),
+                CodegenToken::Input,
+                Token::ParenthesisClose.into(),
+            ],
+        );
+
+        Ok(())
+    }
+}
+
+impl<'state, Class> WalkArgument<'state, &'state Class> for CodegenWalker
+where
+    Class: GodotClass,
+{
+    fn walk(&mut self) -> Result<(), Self::Error> {
+        if self.waiting_for_receiver {
+            // FIXME: this logic is rather ugly, ideally we would have a way to specify if an
+            //  argument is a receiver or a regular argument
+            self.waiting_for_receiver = false;
+            return Ok(());
+        }
+
+        self.push_argument(
+            Class::NAME,
+            vec![
+                CodegenToken::Input,
+                Token::Period.into(),
+                Token::Identifier(CodegenClass::PTR_FIELD_NAME.to_owned()).into(),
+            ],
+        );
+
         Ok(())
     }
 }
