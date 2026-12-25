@@ -71,7 +71,9 @@ fn parse_items_to_methods(items: &mut [ImplItem]) -> syn::Result<Vec<Method>> {
             None => item_fn.sig.ident.to_string(),
         };
 
-        let has_receiver = item_fn.sig.inputs
+        let has_receiver = item_fn
+            .sig
+            .inputs
             .iter()
             .any(|input| matches!(input, FnArg::Receiver(_)));
 

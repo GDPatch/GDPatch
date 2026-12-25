@@ -287,7 +287,10 @@ impl CodegenWalker {
         ffi_class: &str,
         ffi_name: String,
     ) -> Vec<Token> {
-        assert!(!self.waiting_for_receiver, "non-static function missing receiver");
+        assert!(
+            !self.waiting_for_receiver,
+            "non-static function missing receiver"
+        );
 
         // func <name>(...) -> ...:
         let mut tokens = Vec::new();

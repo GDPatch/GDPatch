@@ -151,9 +151,7 @@ macro_rules! delegate_wrapper {
                 &self,
                 inner: &'lt mut $inner,
             ) -> Result<(), <$inner as $param_trait<'static>>::Error> {
-                let wrapped = unsafe {
-                    mem::transmute::<&'lt mut $inner, &'lt mut $outer>(inner)
-                };
+                let wrapped = unsafe { mem::transmute::<&'lt mut $inner, &'lt mut $outer>(inner) };
                 self.0.$method_name(wrapped)
             }
         }
@@ -195,34 +193,44 @@ impl Consumes<'_, String> for RuntimeConverter {
     }
 }
 
-impl<Class> WalkReturn<'_, Class> for RuntimeWalker where Class: GodotClass {
+impl<Class> WalkReturn<'_, Class> for RuntimeWalker
+where
+    Class: GodotClass,
+{
     fn walk(&mut self) -> Result<(), Self::Error> {
         WalkReturn::<*mut ()>::walk(&mut self.0)
     }
 }
 
-impl<Class> Consumes<'_, Class> for RuntimeConverter where Class: GodotClass {
+impl<Class> Consumes<'_, Class> for RuntimeConverter
+where
+    Class: GodotClass,
+{
     fn consume(&mut self, value: Class) -> Result<(), Self::Error> {
         let ptr = box_class(value);
         Consumes::<*mut ()>::consume(&mut self.0, ptr)
     }
 }
 
-impl<'state, Class> WalkArgument<'state, &'state Class> for RuntimeWalker where Class: GodotClass {
+impl<'state, Class> WalkArgument<'state, &'state Class> for RuntimeWalker
+where
+    Class: GodotClass,
+{
     fn walk(&mut self) -> Result<(), Self::Error> {
         WalkArgument::<*mut ()>::walk(&mut self.0)
     }
 }
 
-impl<'state, Class> Provides<'state, &'state Class> for RuntimeConverter where Class: GodotClass {
+impl<'state, Class> Provides<'state, &'state Class> for RuntimeConverter
+where
+    Class: GodotClass,
+{
     fn provide(&mut self) -> Result<&'state Class, Self::Error> {
         let ptr = Provides::<*mut ()>::provide(&mut self.0)?;
 
         // SAFETY: These pointers are constructed from `allocate` above, which returns a pointer
         // directly to the data.
-        Ok(unsafe {
-            &*ptr.cast::<Class>()
-        })
+        Ok(unsafe { &*ptr.cast::<Class>() })
     }
 }
 

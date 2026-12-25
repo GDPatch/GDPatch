@@ -152,7 +152,11 @@ impl FunctionInfo {
 }
 
 impl FunctionInfo {
-    pub(crate) const fn const_new(name: &'static str, has_receiver: bool, custom_attributes: CustomAttributes) -> Self {
+    pub(crate) const fn const_new(
+        name: &'static str,
+        has_receiver: bool,
+        custom_attributes: CustomAttributes,
+    ) -> Self {
         Self {
             name: Cow::Borrowed(name),
             has_receiver,
