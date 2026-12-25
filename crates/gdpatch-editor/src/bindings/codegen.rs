@@ -44,7 +44,7 @@ impl CodegenClass {
             tokens.push(Token::newline());
 
             // func _init(ptr: int = 0) -> void:
-            const PTR_ARG: &'static str = "ptr";
+            const PTR_ARG: &str = "ptr";
             tokens.push(Token::Func);
             tokens.push(Token::Identifier("_init".to_owned()));
 
@@ -104,7 +104,7 @@ impl CodegenClass {
             tokens.push(Token::newline());
 
             // func _notification(what: int) -> void:
-            const WHAT_ARG: &'static str = "what";
+            const WHAT_ARG: &str = "what";
             tokens.push(Token::Func);
             tokens.push(Token::Identifier("_notification".to_owned()));
 
@@ -407,7 +407,7 @@ impl WalkReturn<'_, String> for CodegenWalker {
     }
 }
 
-pub(super) type SharedTokens = Rc<RefCell<Vec<Token>>>;
+pub type SharedTokens = Rc<RefCell<Vec<Token>>>;
 
 #[derive(Debug)]
 pub struct CodegenBinder {

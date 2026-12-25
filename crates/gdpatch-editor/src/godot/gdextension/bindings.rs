@@ -10,9 +10,7 @@ use crate::godot::gdextension::sys::{
 };
 use crate::godot::gdextension::variant::GDExtensionVariant;
 use crate::godot::raw_bindings::{ConverterError, ConverterImpl, WalkerImpl};
-use gobbind::{
-    Consumes, Converter, DynamicFn, Provides, WalkArgument, WalkReturn, WalkableFn,
-};
+use gobbind::{Consumes, Converter, DynamicFn, Provides, WalkArgument, WalkReturn, WalkableFn};
 use std::mem::ManuallyDrop;
 use std::{ffi::c_void, ptr};
 
@@ -251,26 +249,26 @@ macro_rules! impl_for_ptr {
                     metadata: POINTER_SIZE_METADATA,
                     ..Default::default()
                 };
-        
+
                 self.0.arguments.push(argument);
                 Ok(())
             }
         }
-        
+
         impl Provides<'_, *$constness ()> for VariantConverter {
             fn provide(&mut self) -> Result<*$constness (), Self::Error> {
                 let ptr: i64 = self.provide()?;
                 Ok(ptr as *$constness ())
             }
         }
-        
+
         impl Provides<'_, *$constness ()> for PtrcallConverter {
             fn provide(&mut self) -> Result<*$constness (), Self::Error> {
                 let ptr: i64 = self.provide()?;
                 Ok(ptr as *$constness ())
             }
         }
-    
+
         impl WalkReturn<'_, *$constness ()> for WalkerImpl {
             fn walk(&mut self) -> Result<(), Self::Error> {
                 self.0.return_type = Some(OwnedArgument {
@@ -278,11 +276,11 @@ macro_rules! impl_for_ptr {
                     metadata: POINTER_SIZE_METADATA,
                     ..Default::default()
                 });
-        
+
                 Ok(())
             }
         }
-    
+
         impl Consumes<'_, *$constness ()> for VariantConverter {
             fn consume(&mut self, value: *$constness ()) -> Result<(), Self::Error> {
                 self.consume(value as i64)

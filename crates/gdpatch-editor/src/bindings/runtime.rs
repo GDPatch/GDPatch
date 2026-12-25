@@ -1,4 +1,6 @@
-use crate::bindings::{ClassBuilder, GodotBinder, GodotClass, ffi_alloc_name, ffi_call_name, ffi_free_name};
+use crate::bindings::{
+    ClassBuilder, GodotBinder, GodotClass, ffi_alloc_name, ffi_call_name, ffi_free_name,
+};
 use crate::godot::{
     ConverterError, ConverterImpl as RawConverterImpl, GodotBuffer, RawGDClass,
     WalkerImpl as RawWalkerImpl,

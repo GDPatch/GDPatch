@@ -1,4 +1,4 @@
-use gdpatch_editor::bindings::{CodegenBinder, GodotBinder, GodotClass};
+use gdpatch_editor::bindings::{CodegenBinder, GodotClass};
 use gdpatch_editor::register_classes;
 use gdpatch_godot::gdscript::Span;
 use gdpatch_godot::gdscript::tokenizer::reconstruct_script_text;
@@ -17,8 +17,8 @@ impl GodotClass for Walkable {
 #[gobbind]
 impl Walkable {
     fn walkable(arg: String) -> String {
-    format!("Hello, {arg}!")
-}
+        format!("Hello, {arg}!")
+    }
 }
 
 fn main() {

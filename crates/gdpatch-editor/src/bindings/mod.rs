@@ -1,4 +1,4 @@
-use crate::bindings::codegen::{CodegenClass, SharedTokens};
+use crate::bindings::codegen::CodegenClass;
 use crate::bindings::runtime::RuntimeClass;
 use crate::godot::RawGDClass;
 use crate::type_id::type_id_to_u64;
