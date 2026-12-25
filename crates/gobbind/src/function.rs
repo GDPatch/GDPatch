@@ -128,6 +128,7 @@ bevy_utils_proc_macros::all_tuples!(impl_callable, 0, 12, Arg, arg);
 #[derive(Debug)]
 pub struct FunctionInfo {
     name: Cow<'static, str>,
+    has_receiver: bool,
     custom_attributes: CustomAttributes,
 }
 
@@ -139,6 +140,11 @@ impl FunctionInfo {
         &self.name
     }
 
+    /// Whether this function has a `self` parameter.
+    pub fn has_receiver(&self) -> bool {
+        self.has_receiver
+    }
+
     /// Any custom attributes applied to the function.
     pub fn custom_attributes(&self) -> &CustomAttributes {
         &self.custom_attributes
@@ -146,9 +152,10 @@ impl FunctionInfo {
 }
 
 impl FunctionInfo {
-    pub(crate) const fn const_new(name: &'static str, custom_attributes: CustomAttributes) -> Self {
+    pub(crate) const fn const_new(name: &'static str, has_receiver: bool, custom_attributes: CustomAttributes) -> Self {
         Self {
             name: Cow::Borrowed(name),
+            has_receiver,
             custom_attributes,
         }
     }

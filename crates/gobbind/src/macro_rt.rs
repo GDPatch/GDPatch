@@ -11,10 +11,11 @@ pub type CustomAttributesInner = &'static [ErasedCustomAttribute];
 
 pub const fn new_function_info(
     name: &'static str,
+    has_receiver: bool,
     custom_attributes: CustomAttributesInner,
 ) -> FunctionInfo {
     let custom_attributes = CustomAttributes::new(custom_attributes);
-    FunctionInfo::const_new(name, custom_attributes)
+    FunctionInfo::const_new(name, has_receiver, custom_attributes)
 }
 
 #[linkme::distributed_slice]

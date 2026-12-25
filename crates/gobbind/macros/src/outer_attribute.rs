@@ -4,11 +4,12 @@ use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
 use syn::parse::Nothing;
 use syn::spanned::Spanned;
-use syn::{Error, ImplItem, ItemImpl, Safety, Type};
+use syn::{Error, FnArg, ImplItem, ItemImpl, Safety, Type};
 
 struct Method {
     ident: Ident,
     name: String,
+    has_receiver: bool,
     custom_attributes: Vec<CustomAttribute>,
 }
 
@@ -70,9 +71,14 @@ fn parse_items_to_methods(items: &mut [ImplItem]) -> syn::Result<Vec<Method>> {
             None => item_fn.sig.ident.to_string(),
         };
 
+        let has_receiver = item_fn.sig.inputs
+            .iter()
+            .any(|input| matches!(input, FnArg::Receiver(_)));
+
         methods.push(Method {
             ident: item_fn.sig.ident.clone(),
             name,
+            has_receiver,
             custom_attributes: parsed.custom_attributes,
         });
     }
@@ -90,6 +96,7 @@ fn expand_globals(self_ty: &Type, methods: &[Method]) -> TokenStream {
     for method in methods {
         let name = &method.name;
         let ident = &method.ident;
+        let has_receiver = method.has_receiver;
 
         let custom_attr_ctors = method.custom_attributes.iter().map(|attr| {
             let expr = &attr.expr;
@@ -108,7 +115,7 @@ fn expand_globals(self_ty: &Type, methods: &[Method]) -> TokenStream {
                 ];
 
                 let type_id = ::gobbind::__private::type_id_of_val(#self_ty::#ident);
-                let info = ::gobbind::__private::new_function_info(#name, __CUSTOM_ATTRIBUTES);
+                let info = ::gobbind::__private::new_function_info(#name, #has_receiver, __CUSTOM_ATTRIBUTES);
                 (type_id, info)
             };
         });
