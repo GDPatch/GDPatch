@@ -107,16 +107,12 @@ impl GDExtensionType for PackedByteArray {
         }
     }
 
-    fn to_variant(&self) -> GDExtensionVariant {
-        let mut result = MaybeUninit::uninit();
-
+    unsafe fn to_variant(&self, place: *mut MaybeUninit<GDExtensionVariant>) {
         unsafe {
             (API.construct_variant_from_packed_byte_array)(
-                &mut result,
+                place,
                 &raw const *self as GDExtensionConstTypePtr,
             );
-
-            result.assume_init()
         }
     }
 }
