@@ -1,13 +1,13 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::rc::Rc;
+use crate::bindings::{GodotBinder, GodotClass, RuntimeBinder};
 use crate::godot::{GodotBuffer, RawGDClass};
 use gobbind::gobbind;
-use crate::bindings::{GodotBinder, GodotClass, RuntimeBinder};
+use std::rc::Rc;
 
+pub mod bindings;
 pub mod godot;
 mod hash;
-pub mod bindings;
 mod type_id;
 
 /// Global data tied to the lifetime of the extension.
@@ -50,7 +50,7 @@ pub(crate) fn deinitialize(_userdata: ExtensionUserData) {
     println!("bye meow");
 }
 
-pub fn register_classes(mut binder: &mut impl GodotBinder) {
+pub fn register_classes(binder: &mut impl GodotBinder) {
     let mut class = binder.expose::<ExportedThings>();
     class.add_function(ExportedThings::test_fn);
 }
