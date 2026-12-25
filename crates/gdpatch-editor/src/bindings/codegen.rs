@@ -27,7 +27,7 @@ impl CodegenClass {
     ) -> Self {
         let mut tokens = tokens_rc.borrow_mut();
         tokens.push(Token::Class);
-        tokens.push(Token::Identifier(class_name));
+        tokens.push(Token::Identifier(class_name.clone()));
         tokens.push(Token::Colon);
         tokens.push(Token::newline());
         tokens.push(Token::Indent);
@@ -157,6 +157,36 @@ impl CodegenClass {
             tokens.push(Token::Dedent);
             tokens.push(Token::Dedent);
 
+            tokens.push(Token::newline());
+
+            // func _to_string() -> String:
+            tokens.push(Token::Func);
+            tokens.push(Token::Identifier("_to_string".to_owned()));
+            tokens.push(Token::ParenthesisOpen);
+            tokens.push(Token::ParenthesisClose);
+            tokens.push(Token::ForwardArrow);
+            tokens.push(Token::Identifier("String".to_owned()));
+            tokens.push(Token::Colon);
+
+            tokens.push(Token::newline());
+            tokens.push(Token::Indent);
+
+            //     return "<class_name>@0x%016ux" % self._ptr
+            let sanitized_class_name = class_name.replace('%', "%%");
+            let format_string = format!("{sanitized_class_name}@0x%016ux");
+            tokens.push(Token::Return);
+            tokens.push(Token::Literal(format_string.into()));
+            tokens.push(Token::Percent);
+
+            tokens.push(Token::_Self);
+            tokens.push(Token::Period);
+            tokens.push(Token::Identifier(Self::PTR_FIELD_NAME.to_owned()));
+
+            //
+            tokens.push(Token::newline());
+            tokens.push(Token::Dedent);
+
+            //
             tokens.push(Token::newline());
         }
 
