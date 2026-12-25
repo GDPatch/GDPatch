@@ -1,25 +1,8 @@
-use gdpatch_editor::bindings::{CodegenBinder, GodotClass};
+use std::fs;
+use gdpatch_editor::bindings::CodegenBinder;
 use gdpatch_editor::register_classes;
 use gdpatch_godot::gdscript::Span;
 use gdpatch_godot::gdscript::tokenizer::reconstruct_script_text;
-use gobbind::gobbind;
-
-struct Walkable {}
-
-impl GodotClass for Walkable {
-    const NAME: &str = "Walkable";
-
-    fn new() -> Self {
-        Walkable {}
-    }
-}
-
-#[gobbind]
-impl Walkable {
-    fn walkable(arg: String) -> String {
-        format!("Hello, {arg}!")
-    }
-}
 
 fn main() {
     let mut binder = CodegenBinder::new("GDPatchFFI".to_owned());
@@ -33,4 +16,5 @@ fn main() {
 
     let text = reconstruct_script_text(&spanned_tokens);
     println!("{text}");
+    fs::write("mod-template/addons/gdpatch-editor/ffi.gd", text).unwrap();
 }
