@@ -7,10 +7,10 @@ use std::any::TypeId;
 use std::rc::Rc;
 
 mod codegen;
-pub use self::codegen::{CodegenWalker, CodegenBinder};
+pub use self::codegen::{CodegenBinder, CodegenWalker};
 
 mod runtime;
-pub use self::runtime::{RuntimeConverter, RuntimeWalker, RuntimeBinder};
+pub use self::runtime::{RuntimeBinder, RuntimeConverter, RuntimeWalker};
 
 fn ffi_free_name(type_id: TypeId) -> String {
     let id = type_id_to_u64(type_id);
@@ -86,11 +86,11 @@ impl<Class> ClassBuilder<Class> {
             panic!("only functions in a #[gobbind] block can be added")
         };
 
-        // TODO: instance functions
+        let is_static = !info.has_receiver();
 
         match &mut self.0 {
             ClassBuilderInner::Runtime(inner) => inner.add_function(f),
-            ClassBuilderInner::Codegen(inner) => inner.add_function(info.name(), true, f),
+            ClassBuilderInner::Codegen(inner) => inner.add_function(info.name(), is_static, f),
         }
     }
 }
@@ -102,4 +102,3 @@ pub trait GodotBinder {
 
     fn expose_static(&mut self, name: impl ToString) -> ClassBuilder<!>;
 }
-
