@@ -18,8 +18,6 @@ default = ["gdextension"]
 gdextension = []
 # gdnative = []
 
-double-precision = []
-
 [dependencies]
 gobbind = { path = "../gobbind" }
 gdpatch-godot.workspace = true

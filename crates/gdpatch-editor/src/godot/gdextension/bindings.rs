@@ -6,12 +6,13 @@ use crate::godot::gdextension::sys::{
     GDExtensionClassInstancePtr, GDExtensionClassMethodArgumentMetadata,
     GDExtensionClassMethodFlags, GDExtensionClassMethodInfo, GDExtensionConstTypePtr,
     GDExtensionConstVariantPtr, GDExtensionInt, GDExtensionPropertyInfo, GDExtensionType,
-    GDExtensionTypePtr, GDExtensionVariantPtr, GDExtensionVariantType,
+    GDExtensionTypePtr, GDExtensionUninitializedVariantPtr, GDExtensionVariantPtr,
+    GDExtensionVariantType,
 };
 use crate::godot::gdextension::variant::GDExtensionVariant;
 use crate::godot::raw_bindings::{ConverterError, ConverterImpl, WalkerImpl};
 use gobbind::{Consumes, Converter, DynamicFn, Provides, WalkArgument, WalkReturn, WalkableFn};
-use std::mem::ManuallyDrop;
+use std::mem::{ManuallyDrop, MaybeUninit};
 use std::{ffi::c_void, ptr};
 
 const POINTER_SIZE_METADATA: GDExtensionClassMethodArgumentMetadata = const {
@@ -65,7 +66,7 @@ pub struct WalkerState {
 pub struct VariantConverter {
     args: *const GDExtensionConstVariantPtr,
     remaining_args: usize,
-    r#return: GDExtensionVariantPtr,
+    r#return: GDExtensionUninitializedVariantPtr,
 }
 
 impl Converter<'_> for VariantConverter {
@@ -179,7 +180,7 @@ impl WalkReturn<'_, i64> for WalkerImpl {
 
 impl Consumes<'_, i64> for VariantConverter {
     fn consume(&mut self, value: i64) -> Result<(), Self::Error> {
-        unsafe { *self.r#return = value.to_variant() };
+        unsafe { value.to_variant(self.r#return) };
         Ok(())
     }
 }
@@ -204,7 +205,7 @@ impl WalkReturn<'_, PackedByteArray> for WalkerImpl {
 
 impl Consumes<'_, PackedByteArray> for VariantConverter {
     fn consume(&mut self, value: PackedByteArray) -> Result<(), Self::Error> {
-        unsafe { *self.r#return = value.to_variant() };
+        unsafe { value.to_variant(self.r#return) };
         Ok(())
     }
 }
@@ -229,7 +230,8 @@ impl WalkReturn<'_, ()> for WalkerImpl {
 
 impl Consumes<'_, ()> for VariantConverter {
     fn consume(&mut self, _: ()) -> Result<(), Self::Error> {
-        unsafe { *self.r#return = GDExtensionVariant::default() };
+        unsafe { GDExtensionVariant::nil_into(self.r#return) };
+
         Ok(())
     }
 }
@@ -357,7 +359,7 @@ unsafe extern "C" fn call_impl<Fn, Dummy>(
     let mut converter = ConverterImpl(ConverterState::Variant(VariantConverter {
         args: p_args,
         remaining_args: p_argument_count as usize,
-        r#return: r_return,
+        r#return: r_return.cast::<MaybeUninit<GDExtensionVariant>>(),
     }));
 
     let result = method_userdata.call_dynamic(&mut converter);

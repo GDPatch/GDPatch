@@ -89,7 +89,7 @@ pub trait GDExtensionType {
     const VARIANT_TYPE: GDExtensionVariantType;
 
     fn from_variant(variant: &GDExtensionVariant) -> Self;
-    fn to_variant(&self) -> GDExtensionVariant;
+    unsafe fn to_variant(&self, place: *mut MaybeUninit<GDExtensionVariant>);
 }
 
 impl GDExtensionType for i64 {
@@ -108,16 +108,9 @@ impl GDExtensionType for i64 {
         }
     }
 
-    fn to_variant(&self) -> GDExtensionVariant {
-        let mut result = MaybeUninit::uninit();
-
+    unsafe fn to_variant(&self, place: *mut MaybeUninit<GDExtensionVariant>) {
         unsafe {
-            (API.construct_variant_from_int)(
-                &mut result,
-                &raw const *self as GDExtensionConstTypePtr,
-            );
-
-            result.assume_init()
+            (API.construct_variant_from_int)(place, &raw const *self as GDExtensionConstTypePtr);
         }
     }
 }
