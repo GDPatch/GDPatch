@@ -10,6 +10,13 @@ use std::ops::Deref;
 use std::sync::OnceLock;
 
 pub(super) struct GDExtensionApiHolder(OnceLock<GDExtensionApi>);
+
+impl GDExtensionApiHolder {
+    pub fn try_get(this: &GDExtensionApiHolder) -> Option<&GDExtensionApi> {
+        this.0.get()
+    }
+}
+
 pub(super) static API: GDExtensionApiHolder = GDExtensionApiHolder(OnceLock::new());
 
 impl Deref for GDExtensionApiHolder {

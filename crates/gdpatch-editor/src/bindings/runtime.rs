@@ -2,7 +2,7 @@ use crate::bindings::{
     ClassBuilder, GodotBinder, GodotClass, ffi_alloc_name, ffi_call_name, ffi_free_name,
 };
 use crate::godot::{
-    ConverterError, ConverterImpl as RawConverterImpl, GodotBuffer, RawGDClass,
+    ConverterError, ConverterImpl as RawConverterImpl, GodotAllocator, GodotBuffer, RawGDClass,
     WalkerImpl as RawWalkerImpl,
 };
 use gobbind::{
@@ -32,13 +32,13 @@ where
     Class: GodotClass,
 {
     fn allocate() -> *mut () {
-        let b = Box::new(Class::new());
-        let ptr = Box::into_raw(b);
+        let b = Box::new_in(Class::new(), GodotAllocator);
+        let (ptr, GodotAllocator) = Box::into_raw_with_allocator(b);
         ptr.cast::<()>()
     }
 
     fn free(ptr: *mut ()) {
-        let b = unsafe { Box::from_raw(ptr.cast::<Class>()) };
+        let b = unsafe { Box::from_raw_in(ptr.cast::<Class>(), GodotAllocator) };
 
         drop(b);
     }
