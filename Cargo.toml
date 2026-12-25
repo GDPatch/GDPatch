@@ -65,6 +65,7 @@ syn = "3"
 quote = "1"
 xflags = "0.3.2"
 xshell = "0.2.7"
+variadics_please = "2.0.0"
 
 windows = { version = "0.62.2", features = [
   "Win32_System_SystemServices",

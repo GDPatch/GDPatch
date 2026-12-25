@@ -9,7 +9,11 @@ version.workspace = true
 [dependencies]
 gobbind-macros = { path = "macros" }
 linkme.workspace = true
-bevy_utils_proc_macros = "0.15.3"
+variadics_please.workspace = true
+
+[lints.rust]
+# variadics_please uses `docsrs_dep` cfg for `rustdoc_internals`
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs_dep)'] }
 
 [features]
 12-arg = ["gobbind-macros/12-arg"]
