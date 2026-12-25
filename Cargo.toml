@@ -62,6 +62,7 @@ md-5 = "0.10.6"
 identity-hash = "0.1.0"
 syn = "3"
 quote = "1"
+variadics_please = "2.0.0"
 
 windows = { version = "0.62.2", features = [
   "Win32_System_SystemServices",

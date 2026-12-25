@@ -71,7 +71,8 @@ where
 }
 
 macro_rules! impl_function {
-    ($(($Arg:ident, $arg:ident)),*) => {
+    ($(#[$meta:meta])* $(($Arg:ident, $arg:ident)),*) => {
+        $(#[$meta])*
         impl<'env, 'converter, ConverterImpl, FunctionImpl, Output, $($Arg,)*>
             DynamicFn<'env, 'converter, ConverterImpl, fn($($Arg),*) -> Output> for FunctionImpl
         where
@@ -94,6 +95,7 @@ macro_rules! impl_function {
             }
         }
 
+        $(#[$meta])*
         impl<'env, 'walker, WalkerImpl, FunctionImpl, Output, $($Arg,)*>
             WalkableFn<'env, 'walker, WalkerImpl, fn($($Arg),*) -> Output> for FunctionImpl
         where
@@ -119,10 +121,24 @@ macro_rules! impl_function {
 }
 
 #[cfg(not(feature = "12-arg"))]
-bevy_utils_proc_macros::all_tuples!(impl_function, 0, 6, Arg, arg);
+variadics_please::all_tuples!(
+    #[doc(fake_variadic)]
+    impl_function,
+    0,
+    6,
+    Arg,
+    arg
+);
 
 #[cfg(feature = "12-arg")]
-bevy_utils_proc_macros::all_tuples!(impl_callable, 0, 12, Arg, arg);
+variadics_please::all_tuples!(
+    #[doc(fake_variadic)]
+    impl_function,
+    0,
+    12,
+    Arg,
+    arg
+);
 
 /// Reflection info for a function.
 #[derive(Debug)]
@@ -166,8 +182,8 @@ impl FunctionInfo {
 
     /// Fetches the [`FunctionInfo`] for a function.
     ///
-    /// This will only return `Some` if the function was part of a
-    /// [`#[gobbind]`][crate::gobbind@attr]-annotated impl block.
+    /// This will only return `Some` if the function was part of a `#[gobbind]`-annotated impl
+    /// block.
     pub fn of<F: 'static>() -> Option<&'static Self> {
         let target_ty = TypeId::of::<F>();
         FUNCTION_INFOS.iter().find_map(
@@ -179,8 +195,8 @@ impl FunctionInfo {
 
     /// Fetches the [`FunctionInfo`] for a function.
     ///
-    /// This will only return `Some` if the function was part of a
-    /// [`#[gobbind]`][crate::gobbind@attr]-annotated impl block.
+    /// This will only return `Some` if the function was part of a `#[gobbind]`-annotated impl
+    /// block.
     pub fn of_val<F: 'static>(_f: F) -> Option<&'static Self> {
         Self::of::<F>()
     }
