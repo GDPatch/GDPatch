@@ -16,7 +16,10 @@ pub(crate) struct ExtensionUserData {
     ffi_class: Option<Rc<RawGDClass>>,
 }
 
-struct ExportedThings;
+#[derive(Debug)]
+struct ExportedThings {
+    something: Option<String>,
+}
 
 #[gobbind]
 impl ExportedThings {
@@ -31,7 +34,9 @@ impl GodotClass for ExportedThings {
     const NAME: &str = "ExportedThings";
 
     fn new() -> Self {
-        ExportedThings
+        ExportedThings {
+            something: None,
+        }
     }
 }
 

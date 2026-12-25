@@ -16,7 +16,7 @@ func _enter_tree():
 	var buf = PackedByteArray([1, 2, 3])
 	
 	var thing = ExportedThings.new()
-	ExportedThings.test_fn(10, PackedByteArray([1, 2, 3]))
+	print(thing)
 
 func _exit_tree():
 	print("bye")
