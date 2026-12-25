@@ -1,8 +1,8 @@
-use std::fs;
 use gdpatch_editor::bindings::CodegenBinder;
 use gdpatch_editor::register_classes;
 use gdpatch_godot::gdscript::Span;
 use gdpatch_godot::gdscript::tokenizer::reconstruct_script_text;
+use std::fs;
 
 fn main() {
     let mut binder = CodegenBinder::new("GDPatchFFI".to_owned());

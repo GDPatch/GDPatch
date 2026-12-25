@@ -1,5 +1,5 @@
-use std::fmt::{Debug, Formatter};
 use crate::godot::gdextension::api::API;
+use std::fmt::{Debug, Formatter};
 use std::mem::MaybeUninit;
 
 #[repr(C, align(8))] // data field is alignas(8)

@@ -109,28 +109,30 @@ unsafe impl Allocator for GodotAllocator {
         old_layout: Layout,
         new_layout: Layout,
     ) -> Result<NonNull<[u8]>, AllocError> {
-        Ok(if old_layout.align() <= MIN_ALIGN && new_layout.align() <= MIN_ALIGN {
-            // SAFETY: `heap` is a non-null handle returned by `GetProcessHeap`,
-            // `ptr` is a pointer to the start of an allocated block.
-            // The returned pointer points to the start of an allocated block.
-            let ptr = unsafe { imp::realloc(ptr.as_ptr(), new_layout.size()) };
+        Ok(
+            if old_layout.align() <= MIN_ALIGN && new_layout.align() <= MIN_ALIGN {
+                // SAFETY: `heap` is a non-null handle returned by `GetProcessHeap`,
+                // `ptr` is a pointer to the start of an allocated block.
+                // The returned pointer points to the start of an allocated block.
+                let ptr = unsafe { imp::realloc(ptr.as_ptr(), new_layout.size()) };
 
-            let ptr = NonNull::new(ptr).ok_or(AllocError)?;
-            debug_assert_eq!(ptr.as_ptr().addr() & (new_layout.align() - 1), 0);
+                let ptr = NonNull::new(ptr).ok_or(AllocError)?;
+                debug_assert_eq!(ptr.as_ptr().addr() & (new_layout.align() - 1), 0);
 
-            NonNull::slice_from_raw_parts(ptr, new_layout.size())
-        } else {
-            let new_ptr = self.allocate(new_layout)?;
+                NonNull::slice_from_raw_parts(ptr, new_layout.size())
+            } else {
+                let new_ptr = self.allocate(new_layout)?;
 
-            unsafe {
-                ptr.copy_to_nonoverlapping(new_ptr.cast::<u8>(), old_layout.size());
-            }
+                unsafe {
+                    ptr.copy_to_nonoverlapping(new_ptr.cast::<u8>(), old_layout.size());
+                }
 
-            unsafe {
-                self.deallocate(ptr, old_layout);
-            }
+                unsafe {
+                    self.deallocate(ptr, old_layout);
+                }
 
-            new_ptr
-        })
+                new_ptr
+            },
+        )
     }
 }

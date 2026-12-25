@@ -1,9 +1,9 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::cell::RefCell;
 use crate::bindings::{GodotBinder, GodotClass, RuntimeBinder};
 use crate::godot::{GodotBuffer, RawGDClass};
 use gobbind::gobbind;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 pub mod bindings;
@@ -28,13 +28,13 @@ impl ExportedThings {
         let mut guard = self.something.borrow_mut();
         *guard = Some(format!("{y:?} {x}"));
         drop(guard);
-        
+
         x + 10
     }
-    
+
     fn balls(&self) -> String {
         let guard = self.something.borrow();
-        
+
         match &*guard {
             None => "<null>".to_string(),
             Some(s) => s.clone(),
