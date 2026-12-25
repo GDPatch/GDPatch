@@ -1,8 +1,8 @@
+use std::fmt::{Debug, Formatter};
 use crate::godot::gdextension::api::API;
 use std::mem::MaybeUninit;
 
 #[repr(C, align(8))] // data field is alignas(8)
-#[derive(Debug)]
 pub struct GDExtensionVariant([MaybeUninit<u8>; GDExtensionVariant::SIZE]);
 
 impl GDExtensionVariant {
@@ -35,5 +35,11 @@ impl Drop for GDExtensionVariant {
         unsafe {
             (API.interface.variant_destroy)(self);
         }
+    }
+}
+
+impl Debug for GDExtensionVariant {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GDExtensionVariant").finish_non_exhaustive()
     }
 }
