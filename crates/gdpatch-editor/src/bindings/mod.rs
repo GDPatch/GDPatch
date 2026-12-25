@@ -79,8 +79,8 @@ impl<Class> ClassBuilder<Class> {
     pub fn add_function<F, Dummy>(&mut self, f: F)
     where
         F: WalkableFn<'static, 'static, CodegenWalker, Dummy>,
-        F: for<'walker> WalkableFn<'static, 'walker, RuntimeWalker<'walker>, Dummy>,
-        F: for<'converter> DynamicFn<'static, 'converter, RuntimeConverter<'converter>, Dummy>,
+        F: WalkableFn<'static, 'static, RuntimeWalker, Dummy>,
+        F: DynamicFn<'static, 'static, RuntimeConverter, Dummy>,
     {
         let Some(info) = FunctionInfo::of::<F>() else {
             panic!("only functions in a #[gobbind] block can be added")
