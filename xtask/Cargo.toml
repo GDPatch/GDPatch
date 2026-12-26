@@ -1,0 +1,12 @@
+[package]
+name = "xtask"
+publish = false
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+color-eyre.workspace = true
+xshell.workspace = true
+xflags.workspace = true
+walkdir.workspace = true

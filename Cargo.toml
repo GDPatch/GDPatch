@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "xtask"]
 
 [workspace.package]
 edition = "2024"
@@ -50,6 +50,8 @@ aes = "0.8.4"
 cfb-mode = "0.8.2"
 md-5 = "0.10.6"
 identity-hash = "0.1.0"
+xflags = "0.3.2"
+xshell = "0.2.7"
 
 windows = { version = "0.62.2", features = [
   "Win32_System_SystemServices",
